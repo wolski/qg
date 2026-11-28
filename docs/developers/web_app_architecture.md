@@ -7,7 +7,7 @@ qg uses Lit web components in TypeScript, a Vite build, FastAPI and Uvicorn. The
 ```bash
 uv sync --locked
 make web
-uv run qg-app-local --no-browser       # localhost:2718
+uv run qg-app-local --port 2718 --no-browser
 npm --prefix web run dev              # Vite proxies /api to port 2718
 ```
 

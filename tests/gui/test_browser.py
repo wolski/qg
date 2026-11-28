@@ -22,10 +22,12 @@ def test_edit_samples_and_download_a_local_queue(page: Page, local_url: str):
     sample = page.get_by_role("checkbox", name=re.compile(r"^Include (?!all samples)")).first
     sample.uncheck()
     page.get_by_role("button", name="Sample editor").click()
-    order = page.get_by_role("spinbutton", name=re.compile("^Order for")).nth(1)
-    reordered = order.get_attribute("aria-label").removeprefix("Order for ")
+    row = page.get_by_role("grid", name="Editable samples").locator(".tabulator-row").nth(1)
+    reordered = row.locator('[tabulator-field="sample_name"]').inner_text()
+    row.locator('[tabulator-field="order"]').click()
+    order = page.get_by_role("spinbutton", name="Edit Order")
     order.fill("0")
-    order.blur()
+    order.press("Enter")
     page.get_by_label("Append sample name suffix").select_option("enriched")
     page.get_by_role("button", name="Queue preview").click()
 
@@ -119,3 +121,39 @@ def test_late_generation_response_does_not_replace_the_current_draft(page: Page,
     route, response = pending.pop()
     route.fulfill(response=response)
     expect(page.locator(".view pre")).to_contain_text('"queue_name": "newer"')
+
+
+def test_editor_grid_edits_filters_and_preserves_draft_at_small_width(page: Page, preview_url: str):
+    page.set_viewport_size({"width": 1024, "height": 768})
+    page.goto(preview_url)
+    page.get_by_role("button", name="Samples", exact=True).click()
+    grid = page.get_by_role("grid", name="Sample types")
+    expect(grid).to_be_visible()
+    expect(grid.locator(".tabulator-row input")).to_have_count(0)
+    expect(page.get_by_role("button", name="Add row")).to_be_in_viewport()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    grid.get_by_label("Filter Sample ID", exact=True).press_sequentially("QC01")
+    expect(grid.get_by_text("autoQC02", exact=True)).to_have_count(0)
+    row = grid.locator(".tabulator-row").filter(has_text="autoQC01").first
+    row.locator('[tabulator-field="sample_name"]').focus()
+    field = page.get_by_role("textbox", name="Edit Sample name")
+    field.fill("editedQC01")
+    field.press("Enter")
+    expect(row.get_by_text("editedQC01", exact=True)).to_be_visible()
+
+    page.get_by_role("button", name="Methods", exact=True).click()
+    expect(page.get_by_role("grid", name="Acquisition methods")).to_be_visible()
+    page.get_by_role("button", name="Samples", exact=True).click()
+    expect(grid.get_by_text("editedQC01", exact=True)).to_be_visible()
+
+    page.get_by_role("button", name="Add row").click()
+    new_field = page.get_by_role("textbox", name="Edit Technology")
+    expect(new_field).to_be_focused()
+    new_field.fill("Temp")
+    new_field.press("Enter")
+    grid.locator(".tabulator-row").filter(has_text="Temp").get_by_role("button", name="Delete row").click()
+    expect(grid.get_by_text("Temp", exact=True)).to_have_count(0)
+
+    page.get_by_role("button", name="Validate", exact=True).click()
+    expect(page.get_by_text("Configuration is valid.", exact=True)).to_be_visible()

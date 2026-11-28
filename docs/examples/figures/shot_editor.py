@@ -30,6 +30,10 @@ def main() -> None:
         for label, slug in TABS.items():
             page.get_by_role("button", name=label, exact=True).click()
             expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
+            if label == "Queue Patterns":
+                expect(page.get_by_label("Queue patterns TOML")).to_be_visible()
+            else:
+                expect(page.locator(".tabulator-row").first).to_be_visible()
             page.screenshot(path=args.output_dir / f"editor_{slug}.png", full_page=True)
         browser.close()
 

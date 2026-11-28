@@ -1,6 +1,7 @@
 import { html } from 'lit'
 import type { TemplateResult } from 'lit'
 
+import './table.ts'
 import './app.css'
 import { get, message } from './api.ts'
 import type { Bootstrap } from './api.ts'

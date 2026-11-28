@@ -16,7 +16,7 @@ qg-app-local
 uv run --no-group portal qg-app-local
 ```
 
-No `QG_ALLOW_UNAUTHENTICATED` and no B-Fabric packages are needed — this works on a core `pip install ms-qg`. The launcher opens the app on `127.0.0.1:2718`. Use `--no-browser` to launch from a terminal without opening a tab.
+No `QG_ALLOW_UNAUTHENTICATED` and no B-Fabric packages are needed — this works on a core `pip install ms-qg`. The launcher prints the app URL and opens it. It tries `127.0.0.1:2718` first and picks a free port if it is occupied. Use `--no-browser` to launch from a terminal without opening a tab.
 
 ## 1. Upload a sample table — or load a bundled example
 

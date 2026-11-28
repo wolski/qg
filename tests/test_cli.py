@@ -153,15 +153,17 @@ def test_app_local_launcher_serves_fastapi(mocker):
 
     from qg.apps import launcher_local
 
-    mocker.patch("sys.argv", ["qg-app-local", "--no-browser"])
-    run = mocker.patch.object(launcher_local.uvicorn, "run")
+    mocker.patch("sys.argv", ["qg-app-local", "--no-browser", "--port", "0"])
+    run = mocker.patch.object(launcher_local._BrowserServer, "run", autospec=True)
     with pytest.raises(SystemExit, match="0"):
         launcher_local.launch_local_app()
 
     run.assert_called_once()
-    api = TestClient(run.call_args.args[0])
+    server = run.call_args.args[0]
+    api = TestClient(server.config.app)
     assert api.get("/api/bootstrap").json()["mode"] == "local"
-    assert run.call_args.kwargs["host"] == "127.0.0.1"
+    assert server.config.host == "127.0.0.1"
+    assert server.config.port > 0
 
 
 @pytest.mark.bfabric

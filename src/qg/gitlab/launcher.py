@@ -58,7 +58,7 @@ def launch_queue_app() -> None:
         container_type: bool = False,
         pull: bool = True,
         host: str = "127.0.0.1",
-        port: int = 2718,
+        port: int | None = None,
         browser: bool = True,
     ) -> None:
         from qg.web.portal import portal_app
@@ -93,7 +93,7 @@ def launch_config_editor() -> None:
         preview_only: bool = False,
         pull: bool = True,
         host: str = "127.0.0.1",
-        port: int = 2718,
+        port: int | None = None,
         browser: bool = True,
     ) -> None:
         dev_mode = os.environ.get("QG_ALLOW_UNAUTHENTICATED") == "1"
@@ -109,6 +109,6 @@ def launch_config_editor() -> None:
             allow_unauthenticated=dev_mode,
             mount_path="/",
         )
-        serve(app, host=host, port=port, browser=browser)
+        serve(app, host=host, port=port, browser=browser, preview_dir=config_dir if preview_only else None)
 
     cli()

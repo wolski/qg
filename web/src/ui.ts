@@ -3,7 +3,7 @@ import type { TemplateResult } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
 
-import type { Cell, Row } from './api.ts'
+import type { Cell } from './api.ts'
 
 export class PageElement extends LitElement {
   protected override createRenderRoot (): HTMLElement {
@@ -50,33 +50,3 @@ export function tabBar (options: readonly string[], active: string, choose: (val
       @click=${() => choose(tab)}>${tab}</button>`)}
   </nav>`
 }
-
-export class ReadTable extends PageElement {
-  static override properties = { rows: {attribute: false}, columns: {attribute: false}, page: {state: true} }
-  rows: Row[] = []
-  columns: string[] = []
-  private page = 0
-
-  protected override render (): TemplateResult | typeof nothing {
-    const columns = this.columns.length ? this.columns : Object.keys(this.rows[0] ?? {})
-    if (!columns.length || !this.rows.length) return nothing
-    const size = 25
-    const page = Math.min(this.page, Math.ceil(this.rows.length / size) - 1)
-    return html`<div class="table-wrap"><table>
-      <thead><tr>${columns.map(key => html`<th scope="col">${key}</th>`)}</tr></thead>
-      <tbody>${this.rows.slice(page * size, (page + 1) * size).map(row => html`<tr>
-        ${columns.map(key => html`<td>${display(row[key])}</td>`)}</tr>`)}</tbody>
-    </table></div>${pager(page, size, this.rows.length, next => { this.page = next })}`
-  }
-}
-
-export function pager (page: number, size: number, total: number, update: (page: number) => void): TemplateResult | typeof nothing {
-  if (total <= size) return nothing
-  return html`<div class="pager">
-    <button type="button" ?disabled=${page === 0} @click=${() => update(page - 1)}>Previous</button>
-    <span>${page * size + 1}–${Math.min((page + 1) * size, total)} of ${total}</span>
-    <button type="button" ?disabled=${(page + 1) * size >= total} @click=${() => update(page + 1)}>Next</button>
-  </div>`
-}
-
-customElements.define('qg-table', ReadTable)

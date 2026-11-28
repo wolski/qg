@@ -2,7 +2,9 @@
   "name": "qg-web",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=20.19.0"},
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
@@ -11,11 +13,13 @@
   },
   "dependencies": {
     "lit": "3.2.1",
-    "plotly.js-dist-min": "4.0.0"
+    "plotly.js-dist-min": "4.0.0",
+    "tabulator-tables": "6.5.2"
   },
   "devDependencies": {
     "@types/node": "24.13.6",
     "@types/plotly.js": "3.0.14",
+    "@types/tabulator-tables": "6.3.6",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.0"

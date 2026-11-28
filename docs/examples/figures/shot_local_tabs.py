@@ -31,7 +31,7 @@ def main() -> None:
         page.get_by_role("button", name="Edit samples", exact=True).click()
         page.screenshot(path=args.output_dir / "qg_gui_41786_sample_selection.png", full_page=True)
         page.get_by_role("button", name="Sample editor", exact=True).click()
-        page.locator("qg-sample-table .table-wrap").screenshot(path=args.output_dir / "qg_gui_41786_sample_editor.png")
+        page.locator("qg-sample-table .grid-host").screenshot(path=args.output_dir / "qg_gui_41786_sample_editor.png")
         browser.close()
 
 

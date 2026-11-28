@@ -18,7 +18,7 @@ For a no-persistence trial run, use:
 make editor-preview
 ```
 
-Preview mode supports editing, validation and reload on a core install. Open the authenticated editor to save files or submit a GitLab review.
+Preview mode supports editing, validation and reload on a core install. The command prints the URL and opens the browser. Running it again reopens the same preview. If port 2718 belongs to another app, qg picks a free port. Open the authenticated editor to save files or submit a GitLab review.
 
 ## Overview of the Interface
 
@@ -33,6 +33,8 @@ The editor is organized into several tabs:
 
 ![Overview Tab](../examples/figures/editor_overview.png)
 
+
+Click a cell to edit it. Use column headings for sorting and the fields beneath them for filtering. Wide tables scroll inside the page. **Add row** opens the new row for editing. The delete control at the start of a row stays visible while you scroll across columns.
 
 ## Common Tasks
 
