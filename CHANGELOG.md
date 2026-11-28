@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Replaced the local queue app, B-Fabric queue app and configuration editor with a shared Lit/Vite frontend served by FastAPI.
+
 ## [0.13.2] - 2026-10-27
 
 ### Added

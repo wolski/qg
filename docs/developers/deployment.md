@@ -40,7 +40,7 @@ Nothing in the portal consumes that archive any more — it predates the ghcr re
 The image is built with `uv sync`, which installs the `qg[bfabric]` portal extra
 via the `portal` dependency-group (`[tool.uv] default-groups`) — required for the
 B-Fabric auth, LIMS loading, and workunit-upload features. The standalone local
-app (`queue_app_local.py`) is not part of this deployment and needs no extra.
+app (`qg-app-local`) runs independently and needs no extra. The image bundles the Lit frontend at build time. Uvicorn serves the application and its static assets.
 
 ### Config editor secrets
 

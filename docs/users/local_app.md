@@ -13,11 +13,10 @@ make app-local
 # or
 qg-app-local
 # or
-uv run marimo run src/qg/apps/queue_app_local.py
+uv run --no-group portal qg-app-local
 ```
 
-No `QG_ALLOW_UNAUTHENTICATED` and no B-Fabric packages are needed — this works on
-a core `pip install qg`.
+No `QG_ALLOW_UNAUTHENTICATED` and no B-Fabric packages are needed — this works on a core `pip install ms-qg`. The launcher opens the app on `127.0.0.1:2718`. Use `--no-browser` to launch from a terminal without opening a tab.
 
 ## 1. Upload a sample table — or load a bundled example
 
@@ -51,8 +50,7 @@ columns, and duplicate `sample_id`s.
 
 ## 2. Configure and generate
 
-Use the sidebar exactly as in the portal app: Tech Area → Instrument → Sampler →
-Queue Type → Plate Layout → QC Layout → Pattern, plus polarity, methods,
+Use the sidebar exactly as in the portal app: Technology → Queue Type → Sampler → Instrument → Plate Layout → QC Layout → Pattern, plus polarity, methods,
 randomization, date, user, injection volume, and QC frequency. The **Sample
 Selection** tab lets you uncheck samples or reorder them.
 
@@ -71,6 +69,10 @@ as a queue is generated (no upload step). The **Parameters** tab offers
 **Download Params JSON** — keep it for reproducibility; feeding it back through the
 CLI (`qg params.json -o queue.csv`) regenerates the same queue.
 
+## Reproduce a saved run
+
+Upload Parameters JSON or select a bundled saved run. The app uses the embedded configuration and saved seed, displays the effective settings, and regenerates the preview and downloads. Clear the saved run to return to the sample draft.
+
 ## Differences from the portal app
 
 | | Local app | Portal app |
@@ -78,4 +80,4 @@ CLI (`qg params.json -o queue.csv`) regenerates the same queue.
 | Sample source | CSV/XLSX upload | B-Fabric order browser |
 | Auth | none | B-Fabric session |
 | Output | direct download | workunit upload (download gated behind it) |
-| Install | core `qg` | `qg[bfabric]` |
+| Install | core `ms-qg` | `ms-qg[bfabric]` |

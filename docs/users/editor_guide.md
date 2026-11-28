@@ -10,7 +10,7 @@ To start the configuration editor, run the following command in the project root
 make editor
 ```
 
-This will launch a web-based interface (Marimo app) in your browser.
+This opens the configuration editor in your browser. The save and GitLab review modes use the employee gate. Use `make editor-review` for the GitLab workflow.
 
 For a no-persistence trial run, use:
 
@@ -18,8 +18,7 @@ For a no-persistence trial run, use:
 make editor-preview
 ```
 
-Preview mode lets you edit and validate in the browser, then reload the original
-configuration. It does not save files or submit a GitLab review.
+Preview mode supports editing, validation and reload on a core install. Open the authenticated editor to save files or submit a GitLab review.
 
 ## Overview of the Interface
 
