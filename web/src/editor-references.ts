@@ -29,9 +29,25 @@ export const editingSteps: readonly { label: string, locations: readonly EditorL
 export interface Reference {
   source: EditorLocation
   choices: (row: Row) => string[] | undefined
+  repair?: (row: Row) => ReferenceAction | undefined
 }
 
 export type References = Readonly<Record<string, Reference>>
+
+type Definition = 'samplers' | 'plate_layouts' | 'output_formats' | 'queue_patterns'
+
+export type ReferenceAction =
+  | { kind: 'open', location: EditorLocation }
+  | { kind: 'row', location: 'samples' | 'instruments' | 'sampler_plate_layouts', seed: Row, field: string }
+  | { kind: 'toml', location: Definition, section: string }
+  | { kind: 'methods', location: 'methods', instrument: string }
+
+const definitionFields: Record<Definition, string> = {
+  samplers: '# Set sampler_type (well or tip), trays, and position_fun.',
+  plate_layouts: '# Set rows and cols to the actual plate geometry.',
+  output_formats: '# Set description, file_extension, position_format, and columns.',
+  queue_patterns: '# Set description and run_QC_after_n_samples, then add the injection lists.'
+}
 
 type TomlTable = Record<string, unknown>
 
@@ -56,6 +72,10 @@ function column (rows: readonly Row[], field: string): string[] {
 }
 
 export const sampleLists = ['start', 'middle', 'end', 'separation', 'middle_extended'] as const
+
+function tomlKey (name: string): string {
+  return /^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name).replaceAll('\u007f', '\\u007f')
+}
 
 export class EditorReferences {
   private readonly parsed = new Map<string, { text: string, data: TomlTable | undefined }>()
@@ -91,6 +111,81 @@ export class EditorReferences {
   private names (key: string): string[] | undefined {
     const source = this.document(key)
     return source && sorted(Object.keys(source))
+  }
+
+  private definition (location: Definition, path: string[]): ReferenceAction | undefined {
+    const source = this.document(location)
+    if (!source || path.some(name => !name)) return undefined
+    const owner = path.slice(0, -1).reduce<TomlTable>(entry, source)
+    if (Object.hasOwn(owner, path.at(-1)!)) return undefined
+    const section = `[${path.map(tomlKey).join('.')}]\n${definitionFields[location]}\n`
+    try {
+      // A definition inside an inline table must be added within that table.
+      parseTOML(`${this.draft.toml[location]}\n\n${section}`, { tomlVersion: '1.0' })
+    } catch (error) {
+      if (!(error instanceof ParseError)) throw error
+      return { kind: 'open', location }
+    }
+    return { kind: 'toml', location, section }
+  }
+
+  private sample (technology: string, id: string): ReferenceAction | undefined {
+    if (!technology || !id || this.sampleIds(technology).includes(id)) return undefined
+    return { kind: 'row', location: 'samples', seed: { tech_area: technology, sample_id: id }, field: 'inj_vol' }
+  }
+
+  private technologyReference (): Reference {
+    return {
+      source: 'samples', choices: () => this.technologies(),
+      repair: row => this.sample(String(row.tech_area ?? ''), 'default')
+    }
+  }
+
+  private namedDefinition (location: Definition, field: string): Reference {
+    return {
+      source: location, choices: () => this.names(location),
+      repair: row => this.definition(location, [String(row[field] ?? '')])
+    }
+  }
+
+  private instrumentRows (technology: unknown): Row[] {
+    return this.draft.tables.instruments.filter(row => row.tech_area === technology)
+  }
+
+  private instrument (row: Row): ReferenceAction | undefined {
+    const { tech_area, instrument } = row
+    if (!tech_area || this.instrumentRows(tech_area).some(entry => entry.instrument === instrument)) return undefined
+    const seed: Row = { tech_area, instrument }
+    if (instrument) seed.methods_file = `methods/${tech_area}/${instrument}_methods.csv`
+    return { kind: 'row', location: 'instruments', seed, field: instrument ? 'path_template' : 'instrument' }
+  }
+
+  private mappedSamplers (): string[] | undefined {
+    const samplers = this.names('samplers')
+    const plates = this.document('plate_layouts')
+    if (!samplers || !plates) return undefined
+    const mapped = this.draft.tables.sampler_plate_layouts.filter(row =>
+      row.queue_type && Object.hasOwn(plates, String(row.plate_layout)))
+    return samplers.filter(name => mapped.some(row => row.sampler === name))
+  }
+
+  private samplerMapping (row: Row): ReferenceAction | undefined {
+    const name = String(row.sampler ?? '')
+    if (!name || this.mappedSamplers()?.includes(name)) return undefined
+    const definition = this.definition('samplers', [name])
+    if (definition) return definition
+    if (this.draft.tables.sampler_plate_layouts.some(entry => entry.sampler === name)) return undefined
+    return { kind: 'row', location: 'sampler_plate_layouts', seed: { sampler: name }, field: 'plate_layout' }
+  }
+
+  private defaultPattern (row: Row): ReferenceAction | undefined {
+    const name = String(row.default_pattern ?? '')
+    if (name === 'no_layout') return { kind: 'open', location: 'tech_area_defaults' }
+    const created = this.definition('queue_patterns', [String(row.tech_area ?? ''), name])
+    if (created || !row.sampler) return created
+    const sampler = entry(this.document('samplers'), String(row.sampler))
+    if (!sampler.sampler_type) return { kind: 'open', location: 'samplers' }
+    return { kind: 'open', location: sampler.sampler_type === 'tip' ? 'qc_layouts_tip' : 'qc_layouts_well' }
   }
 
   private samplersForPlate (plate: string, type: 'well' | 'tip'): TomlTable[] | undefined {
@@ -149,9 +244,12 @@ export class EditorReferences {
       return rows && cols && rows.flatMap(letter => cols.map(number => letter + number))
     }
     return {
-      tech_area: { source: 'samples', choices: () => this.technologies() },
-      sample_id: { source: 'samples', choices: row => this.sampleIds(String(row.tech_area ?? '')) },
-      plate_layout: { source: 'plate_layouts', choices: () => this.names('plate_layouts') },
+      tech_area: this.technologyReference(),
+      sample_id: {
+        source: 'samples', choices: row => this.sampleIds(String(row.tech_area ?? '')),
+        repair: row => this.sample(String(row.tech_area ?? ''), String(row.sample_id ?? ''))
+      },
+      plate_layout: this.namedDefinition('plate_layouts', 'plate_layout'),
       tray: { source: 'sampler_plate_layouts', choices: row => sortedTrays(this.samplersForPlate(String(row.plate_layout), type)) },
       ...(type === 'well'
         ? {
@@ -168,32 +266,46 @@ export class EditorReferences {
   bindings (key: string, methodTechnology = ''): References {
     switch (key) {
       case 'instruments': return {
-        tech_area: { source: 'samples', choices: () => this.technologies() },
-        methods_file: { source: 'methods', choices: row => {
-          if (!row.tech_area || !row.instrument) return []
-          const instrument = `${row.tech_area}/${row.instrument}`
-          return sorted([`methods/${instrument}_methods.csv`, this.methodsPaths.get(instrument) ?? ''])
-        } }
+        tech_area: this.technologyReference(),
+        methods_file: {
+          source: 'methods',
+          choices: row => {
+            if (!row.tech_area || !row.instrument) return []
+            const instrument = `${row.tech_area}/${row.instrument}`
+            return sorted([`methods/${instrument}_methods.csv`, this.methodsPaths.get(instrument) ?? ''])
+          },
+          repair: row => {
+            if (!row.tech_area || !row.instrument) return undefined
+            const instrument = `${row.tech_area}/${row.instrument}`
+            if (Object.hasOwn(this.draft.methods, instrument) || row.methods_file !== `methods/${instrument}_methods.csv`) return undefined
+            return { kind: 'methods', location: 'methods', instrument }
+          }
+        }
       }
       case 'sampler_plate_layouts': return {
-        sampler: { source: 'samplers', choices: () => this.names('samplers') },
-        plate_layout: { source: 'plate_layouts', choices: () => this.names('plate_layouts') }
+        sampler: this.namedDefinition('samplers', 'sampler'),
+        plate_layout: this.namedDefinition('plate_layouts', 'plate_layout')
       }
       case 'qc_layouts_well': return this.qcPositions('well')
       case 'qc_layouts_tip': return this.qcPositions('tip')
       case 'methods': return {
-        sample_type: { source: 'samples', choices: () => this.sampleIds(methodTechnology) }
+        sample_type: {
+          source: 'samples', choices: () => this.sampleIds(methodTechnology),
+          repair: row => this.sample(methodTechnology, String(row.sample_type ?? ''))
+        }
       }
       case 'instrument_configs': return {
-        tech_area: { source: 'instruments', choices: () => column(this.draft.tables.instruments, 'tech_area') },
-        instrument: { source: 'instruments', choices: row => column(this.draft.tables.instruments.filter(entry => entry.tech_area === row.tech_area), 'instrument') },
-        sampler: { source: 'sampler_plate_layouts', choices: () => {
-          const defined = this.names('samplers')
-          const mapped = column(this.draft.tables.sampler_plate_layouts.filter(row => row.plate_layout && row.queue_type), 'sampler')
-          return defined?.filter(name => mapped.includes(name))
-        } },
-        output_format: { source: 'output_formats', choices: () => this.names('output_formats') },
-        default_pattern: { source: 'queue_patterns', choices: row => this.defaults(row) }
+        tech_area: {
+          source: 'instruments', choices: () => column(this.draft.tables.instruments, 'tech_area'),
+          repair: row => this.instrumentRows(row.tech_area).length ? undefined : this.instrument(row)
+        },
+        instrument: {
+          source: 'instruments', choices: row => column(this.instrumentRows(row.tech_area), 'instrument'),
+          repair: row => this.instrument(row)
+        },
+        sampler: { source: 'sampler_plate_layouts', choices: () => this.mappedSamplers(), repair: row => this.samplerMapping(row) },
+        output_format: this.namedDefinition('output_formats', 'output_format'),
+        default_pattern: { source: 'queue_patterns', choices: row => this.defaults(row), repair: row => this.defaultPattern(row) }
       }
       default: return {}
     }

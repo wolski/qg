@@ -1,10 +1,10 @@
 import { html } from 'lit'
 import type { PropertyValues, TemplateResult } from 'lit'
-import type { CellComponent, ColumnDefinition, Tabulator } from 'tabulator-tables'
+import type { CellComponent, ColumnDefinition, Filter, Sorter, Tabulator } from 'tabulator-tables'
 
 import type { Cell, Row } from './api.ts'
 import { editorLocations } from './editor-references.ts'
-import type { References } from './editor-references.ts'
+import type { ReferenceAction, References } from './editor-references.ts'
 import { gridColumn, gridKey } from './table.ts'
 import { display, PageElement } from './ui.ts'
 
@@ -14,16 +14,29 @@ const enumOptions: Record<string, string[]> = {
   polarity: ['pos', 'neg']
 }
 
+export interface TableFocus {
+  row: Row
+  field: string
+  filters?: Pick<Filter, 'field' | 'value'>[]
+  sort?: Sorter[]
+}
+
+export interface ReferenceRequest {
+  action: ReferenceAction
+  origin: TableFocus
+}
+
 export class ConfigTable extends PageElement {
   static override properties = {
     label: {type: String}, rows: {attribute: false}, fields: {attribute: false},
-    references: {attribute: false}, disabled: {type: Boolean}
+    references: {attribute: false}, focusRequest: {attribute: false}, disabled: {type: Boolean}
   }
 
   label = ''
   rows!: Row[]
   fields!: string[]
   references: References = {}
+  focusRequest: TableFocus | undefined
   disabled = false
 
   private nextKey = 0
@@ -33,6 +46,7 @@ export class ConfigTable extends PageElement {
   private columns: ColumnDefinition[] = []
   private source: Row[] | undefined
   private error = ''
+  private handledFocus?: TableFocus
 
   protected override willUpdate (): void {
     if (this.source === this.rows) return
@@ -48,6 +62,16 @@ export class ConfigTable extends PageElement {
         if (!row.getElement().querySelector('.tabulator-editing')) row.reformat()
       }
     }
+    if (this.grid && this.focusRequest && this.focusRequest !== this.handledFocus) {
+      const request = this.focusRequest
+      this.handledFocus = request
+      this.dispatchEvent(new CustomEvent('config-focus', { detail: request }))
+      void this.reveal(this.grid, request).catch(() => {
+        if (!this.isConnected) return
+        this.error = 'The table could not return to that cell.'
+        this.requestUpdate()
+      })
+    }
   }
 
   private indexed (row: Row): Row {
@@ -59,27 +83,44 @@ export class ConfigTable extends PageElement {
   private editableColumn (field: string): ColumnDefinition {
     const base = { ...gridColumn(field), editable: () => !this.disabled }
     if (this.references[field]) {
-      const choices = (cell: CellComponent) => this.references[field].choices(cell.getRow().getData() as Row)
+      const rowData = (cell: CellComponent) => cell.getRow().getData() as Row
+      const choices = (cell: CellComponent) => this.references[field].choices(rowData(cell))
       const source = editorLocations[this.references[field].source].label
-      const message = (cell: CellComponent): string => {
-        const options = choices(cell)
+      const problem = (cell: CellComponent): { text: string, action: ReferenceAction } | undefined => {
         const value = display(cell.getValue())
-        if (!options) return 'Fix the prerequisite TOML to refresh choices.'
-        return value && !options.includes(value) ? `Unresolved reference. Check ${source} and the preceding fields.` : ''
+        if (!value) return undefined
+        const reference = this.references[field]
+        const options = choices(cell)
+        const open: ReferenceAction = { kind: 'open', location: reference.source }
+        if (!options) return { text: 'Fix the prerequisite TOML to refresh choices.', action: open }
+        const repair = reference.repair?.(rowData(cell))
+        if (options.includes(value) && (!repair || repair.kind === 'open')) return undefined
+        return { text: `Unresolved reference. Check ${source} and the preceding fields.`, action: repair ?? open }
       }
       return {
         ...base,
         formatter: cell => {
           const text = document.createElement('span')
           text.textContent = display(cell.getValue())
-          const problem = message(cell)
-          cell.getElement().classList.toggle('config-reference-missing', Boolean(problem))
-          if (problem) text.title = problem
-          return text
+          const issue = problem(cell)
+          const element = cell.getElement()
+          element.classList.toggle('config-reference-missing', Boolean(issue))
+          if (!issue) {
+            element.removeAttribute('aria-label')
+            element.removeAttribute('aria-description')
+            return text
+          }
+          element.setAttribute('aria-label', text.textContent)
+          element.setAttribute('aria-description', issue.text)
+          text.title = issue.text
+          const content = document.createElement('div')
+          content.className = 'config-reference'
+          content.append(text, this.referenceButton(cell, issue.action))
+          return content
         },
         tooltip: (_event, cell) => {
           const text = document.createElement('span')
-          text.textContent = message(cell) || display(cell.getValue())
+          text.textContent = problem(cell)?.text ?? display(cell.getValue())
           return text
         },
         editor: (cell, onRendered, success, cancel) => {
@@ -94,11 +135,25 @@ export class ConfigTable extends PageElement {
           select.value = current
           onRendered(() => select.focus({ preventScroll: true }))
           select.addEventListener('change', () => success(select.value))
-          select.addEventListener('blur', () => cancel(current))
           select.addEventListener('keydown', event => {
             if (event.key === 'Escape') cancel(current)
           })
-          return select
+          const issue = problem(cell)
+          if (!issue) {
+            select.addEventListener('blur', () => cancel(current))
+            return select
+          }
+          const content = document.createElement('div')
+          content.className = 'config-reference config-reference-editor'
+          const button = this.referenceButton(cell, issue.action)
+          content.append(select, button)
+          content.addEventListener('focusout', event => {
+            if (!content.contains(event.relatedTarget as Node | null)) cancel(current)
+          })
+          content.addEventListener('keydown', event => {
+            if (event.key === 'Tab' && (event.target === select ? !event.shiftKey : event.shiftKey)) event.stopPropagation()
+          })
+          return content
         }
       }
     }
@@ -106,6 +161,55 @@ export class ConfigTable extends PageElement {
       return { ...base, editor: 'list', editorParams: { values: enumOptions[field], autocomplete: true, listOnEmpty: true, allowEmpty: true } }
     }
     return { ...base, editor: 'input' }
+  }
+
+  private referenceButton (cell: CellComponent, action: ReferenceAction): HTMLButtonElement {
+    const button = document.createElement('button')
+    const create = action.kind !== 'open'
+    button.type = 'button'
+    button.className = 'config-reference-action'
+    button.textContent = create ? 'Create' : 'Open'
+    button.title = create ? 'Create missing entry' : 'Open prerequisite'
+    button.setAttribute('aria-label', button.title)
+    button.disabled = this.disabled
+    button.addEventListener('mousedown', event => event.stopPropagation())
+    button.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+    })
+    button.addEventListener('click', event => {
+      event.stopPropagation()
+      const row = this.draft.get(Number(cell.getRow().getIndex()))
+      const grid = this.grid
+      if (!row || !grid || this.disabled) return
+      const origin = {
+        row, field: cell.getField(), filters: grid.getHeaderFilters(),
+        sort: grid.getSorters().map(({ field, dir }) => ({ column: field, dir }))
+      }
+      this.dispatchEvent(new CustomEvent<ReferenceRequest>('config-reference', { detail: { action, origin } }))
+    })
+    return button
+  }
+
+  private async reveal (grid: Tabulator, request: TableFocus): Promise<void> {
+    const key = this.gridRows[this.rows.indexOf(request.row)]?.[gridKey]
+    const row = typeof key === 'number' && grid.getRow(key)
+    if (!row) {
+      this.error = 'The original row was removed.'
+      this.requestUpdate()
+      return
+    }
+    if (request.sort?.length) grid.setSort(request.sort)
+    for (const filter of request.filters ?? []) grid.setHeaderFilterValue(filter.field, filter.value)
+    if (request.filters?.length && !grid.getRows('active').some(active => active.getIndex() === row.getIndex())) {
+      grid.clearHeaderFilter()
+    }
+    await row.scrollTo('center', false)
+    const cell = row.getCell(request.field)
+    // Work around Tabulator's pending table-level scroll promise using the column component.
+    await cell.getColumn().scrollTo('middle', true)
+    if (!this.isConnected || this.grid !== grid) return
+    cell.getElement().scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    cell.edit()
   }
 
   private removeColumn (): ColumnDefinition {

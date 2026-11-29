@@ -145,7 +145,11 @@ button.plain { color: #9c3227; }
   padding: 2px 5px;
 }
 .tabulator .tabulator-row .tabulator-cell.tabulator-editing select { height: 100%; }
-.tabulator .tabulator-row .tabulator-cell.config-reference-missing { color: #872d23; background: #fff1ee; }
+.tabulator .tabulator-row .tabulator-cell.config-reference-missing { color: #872d23; background: #fff1ee; padding-block: 4px; }
+.config-reference { display: flex; align-items: center; gap: .25rem; }
+.config-reference > :is(span, select) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.config-reference-editor { height: 100%; padding: 0 4px; }
+button.config-reference-action { min-height: 23px; padding: 0 .25rem; font-size: .72rem; white-space: nowrap; }
 .grid-help { margin: .45rem 0 0; }
 button.grid-delete { min-height: 23px; min-width: 23px; padding: 0; line-height: 1; color: #872d23; }
 .chart { overflow: auto; min-width: 0; }
@@ -188,6 +192,8 @@ qg-toml-editor { display: block; min-width: 0; }
 .toml-editor-host .tok-number { color: #00665b; }
 .editor-actions { position: sticky; top: .5rem; z-index: 12; padding-block: .75rem; }
 .editor-actions p { margin-bottom: 0; }
+.editor-return { margin-top: .45rem; }
+.editor-return button { min-height: 30px; padding-block: .15rem; }
 .editor-actions .control { margin-bottom: .75rem; }
 
 @media (max-width: 790px) {

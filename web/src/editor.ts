@@ -5,6 +5,8 @@ import { keyed } from 'lit/directives/keyed.js'
 import { get, message, post } from './api.ts'
 import './config-table.ts'
 import './toml-editor.ts'
+import type { ReferenceRequest, TableFocus } from './config-table.ts'
+import type { TomlEditor } from './toml-editor.ts'
 import type { EditorBootstrap, Row } from './api.ts'
 import { cascade, choiceLabels, combinationKeys } from './choices.ts'
 import type { Selection } from './choices.ts'
@@ -25,6 +27,14 @@ function properties (data: object | undefined): Row[] {
   }))
 }
 
+interface ReferenceVisit {
+  location: EditorLocation
+  instrument: string
+  origin: TableFocus
+  destination: EditorLocation
+  creating: boolean
+}
+
 export class ConfigEditor extends PageElement {
   static override properties = { data: {attribute: false} }
   data!: EditorBootstrap
@@ -38,6 +48,8 @@ export class ConfigEditor extends PageElement {
   private result = ''
   private mergeRequest = ''
   private references!: EditorReferences
+  private readonly visits: ReferenceVisit[] = []
+  private tableFocus?: { location: EditorLocation, request: TableFocus }
 
   protected override willUpdate (changed: PropertyValues<this>): void {
     if (changed.has('data')) this.references = new EditorReferences(this.data)
@@ -63,6 +75,43 @@ export class ConfigEditor extends PageElement {
       this.querySelector<HTMLElement>('.editor-fields')
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: 'nearest' })
+  }
+
+  private async repairReference (location: EditorLocation, instrument: string, { action, origin }: ReferenceRequest): Promise<void> {
+    if (this.saving) return
+    this.visits.push({ location, instrument, origin, destination: action.location, creating: action.kind !== 'open' })
+
+    if (action.kind === 'row') {
+      const columns = this.data.table_columns[action.location]
+      const row = Object.fromEntries(columns.map(field => [field, action.seed[field] ?? null]))
+      this.data.tables[action.location] = [...this.data.tables[action.location], row]
+      this.tableFocus = { location: action.location, request: { row, field: action.field } }
+      this.changed()
+    } else if (action.kind === 'methods') {
+      this.instrument = action.instrument
+      const row = Object.fromEntries(this.data.method_columns.map(field => [field, field === 'sample_type' ? 'default' : null]))
+      this.data.methods[action.instrument] = [row]
+      this.tableFocus = { location: 'methods', request: { row, field: 'method_name' } }
+      this.changed()
+    }
+
+    if (this.tableFocus?.location === action.location) {
+      this.chooseSection(editorLocations[action.location].tab)
+    } else {
+      await this.openLocation(action.location)
+    }
+    if (action.kind === 'toml') {
+      const editor = this.querySelector<TomlEditor>(`qg-toml-editor[data-toml-key="${action.location}"]`)
+      await editor?.appendDefinition(action.section)
+    }
+  }
+
+  private returnToEditingRow (): void {
+    const visit = this.visits.pop()
+    if (!visit) return
+    if (visit.location === 'methods') this.instrument = visit.instrument
+    this.tableFocus = { location: visit.location, request: visit.origin }
+    this.chooseSection(editorLocations[visit.location].tab)
   }
 
   private locationLink (location: EditorLocation): TemplateResult {
@@ -107,6 +156,8 @@ export class ConfigEditor extends PageElement {
     try {
       if (name === 'reload') {
         this.data = await get<EditorBootstrap>('api/bootstrap')
+        this.visits.length = 0
+        this.tableFocus = undefined
         this.dirty = false
         this.result = 'Reloaded the current configuration.'
       } else {
@@ -136,7 +187,7 @@ export class ConfigEditor extends PageElement {
     const hint = key === 'queue_patterns'
       ? 'Place the cursor on a technology in a heading or inside an injection array.'
       : 'Place the cursor on a technology name in a TOML heading.'
-    return html`<qg-toml-editor .label=${label} .value=${this.data.toml[key] ?? ''} .locked=${this.saving}
+    return html`<qg-toml-editor data-toml-key=${key} .label=${label} .value=${this.data.toml[key] ?? ''} .locked=${this.saving}
       .choices=${choices} .choiceHint=${hint}
       @toml-input=${(event: CustomEvent<string>) => {
         this.data.toml[key] = event.detail
@@ -144,9 +195,14 @@ export class ConfigEditor extends PageElement {
       }}></qg-toml-editor>`
   }
 
-  private table (key: EditorLocation, label: string, rows: Row[], columns: string[], technology = ''): TemplateResult {
+  private table (key: EditorLocation, label: string, rows: Row[], columns: string[], instrument = ''): TemplateResult {
     return html`${keyed(rows, html`<qg-config-table .label=${label} .rows=${rows} .fields=${columns}
-      .references=${this.references.bindings(key, technology)}
+      .references=${this.references.bindings(key, instrument.split('/', 1)[0])}
+      .focusRequest=${this.tableFocus?.location === key ? this.tableFocus.request : undefined}
+      @config-focus=${(event: CustomEvent<TableFocus>) => {
+        if (this.tableFocus?.request === event.detail) this.tableFocus = undefined
+      }}
+      @config-reference=${(event: CustomEvent<ReferenceRequest>) => { void this.repairReference(key, instrument, event.detail) }}
       .disabled=${this.saving} @config-change=${this.changed}></qg-config-table>`)}`
   }
 
@@ -163,7 +219,7 @@ export class ConfigEditor extends PageElement {
     return html`${this.prerequisites('methods')}${select('Technology and instrument', current, options, value => {
       this.instrument = value; this.requestUpdate()
     })}
-    ${rows ? this.table('methods', 'Acquisition methods', rows, this.data.method_columns, current.split('/', 1)[0]) : current
+    ${rows ? this.table('methods', 'Acquisition methods', rows, this.data.method_columns, current) : current
       ? html`<button @click=${() => { this.data.methods[current] = []; this.changed() }}>Create methods table</button>` : nothing}`
   }
 
@@ -218,6 +274,7 @@ export class ConfigEditor extends PageElement {
   protected override render (): TemplateResult {
     const mode = this.data.editor_mode
     const label = mode === 'preview' ? 'Preview mode' : mode === 'save' ? 'Save mode' : 'GitLab review'
+    const visit = this.visits.at(-1)
     return html`<header class="masthead"><div class="brand"><strong>qg</strong><span>Configuration Editor</span></div>
       <span class="session">${label}${this.data.login ? ` · ${this.data.login}` : ''}</span>
     </header>
@@ -237,6 +294,10 @@ export class ConfigEditor extends PageElement {
           ${mode === 'review' && !this.data.review_error ? html`<button class="primary" ?disabled=${this.saving || !this.description.trim()}
             @click=${() => { void this.action('review') }}>Submit for review</button>` : nothing}
         </div>
+        ${visit ? html`<div class="button-row editor-return">
+          <button type="button" ?disabled=${this.saving} @click=${this.returnToEditingRow}>Return to editing row</button>
+          <span class="muted" role="status">${visit.creating ? 'Complete the draft entry in' : 'Check'} ${editorLocations[visit.destination].label}.</span>
+        </div>` : nothing}
         ${mode === 'preview' ? html`<p class="muted">Preview edits are kept in this browser tab.</p>` : nothing}
         ${this.saving ? html`<p role="status">Working…</p>` : nothing}
         ${alert(this.error)}

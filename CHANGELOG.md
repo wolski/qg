@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Guide configuration edits through their prerequisites and offer draft-aware reference choices in tables and TOML.
+- Create missing configuration entries from unresolved table references and return to the original cell.
 
 ### Changed
 - Replaced the local queue app, B-Fabric queue app and configuration editor with a shared Lit/Vite frontend served by FastAPI.

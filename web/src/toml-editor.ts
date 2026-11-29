@@ -13,7 +13,7 @@ import { PageElement } from './ui.ts'
 
 const tomlLanguage = StreamLanguage.define(toml)
 
-class TomlEditor extends PageElement {
+export class TomlEditor extends PageElement {
   static override properties = {
     label: { type: String }, value: { type: String }, locked: { type: Boolean },
     choices: { attribute: false }, choiceHint: { type: String }
@@ -101,6 +101,21 @@ class TomlEditor extends PageElement {
     this.requestUpdate()
     view.focus()
     if (!this.showHint) startCompletion(view)
+  }
+
+  async appendDefinition (section: string): Promise<void> {
+    await this.updateComplete
+    const view = this.view
+    if (!view || this.locked) return
+    const end = view.state.doc.length
+    const separator = end ? (view.state.doc.sliceString(end - 1) === '\n' ? '\n' : '\n\n') : ''
+    const insertion = separator + section
+    view.dispatch({
+      changes: { from: end, insert: insertion },
+      selection: { anchor: end + insertion.length },
+      scrollIntoView: true
+    })
+    view.focus()
   }
 
   protected override render (): TemplateResult {
