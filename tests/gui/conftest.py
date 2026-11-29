@@ -55,12 +55,14 @@ def preview_url():
 
 
 @pytest.fixture
-def portal_url(monkeypatch, tmp_path):
+def portal_url(request, monkeypatch, tmp_path):
     pytest.importorskip("bfabric")
     from qg.web.portal import portal_app
     from tests.gui._fake_bfabric import build_test_session
 
-    session = build_test_session(FIXTURES / "bfabric")
+    launch = dict(getattr(request, "param", {}))
+    scenario = launch.pop("scenario", "")
+    session = build_test_session(FIXTURES / "bfabric" / scenario, **launch)
     monkeypatch.setattr("qg.bfabric_utils._TEST_SESSION_FACTORY", lambda _: session)
     monkeypatch.setattr("qg.artifacts.ARTIFACTS_DIR", tmp_path / "audit")
     monkeypatch.setenv("QG_CACHE_DIR", str(tmp_path))
