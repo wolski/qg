@@ -23,11 +23,43 @@ const widths: Record<string, number> = {
   description: 155, file_name_template: 155
 }
 const wide = new Set(['description', 'path', 'file_name_template', 'method_path', 'path_template', 'methods_file', 'Value'])
+const categorical = new Set([
+  'tech_area', 'sample_type', 'qc_class', 'instrument', 'sampler', 'plate_layout', 'queue_type',
+  'output_format', 'default_pattern', 'qc_layout_name', 'pattern_name', 'polarity'
+])
 
 function textNode (value: Cell | undefined): HTMLElement {
   const text = document.createElement('span')
   text.textContent = display(value)
   return text
+}
+
+function categoryFilter (title: string): Pick<ColumnDefinition, 'headerFilter' | 'headerFilterLiveFilter' | 'headerFilterFunc'> {
+  return {
+    headerFilter (cell, _onRendered, success) {
+      const select = document.createElement('select')
+      select.setAttribute('aria-label', `Filter ${title}`)
+      select.add(new Option('All', ''))
+      const initial = display(cell.getValue())
+      if (initial) select.add(new Option(initial, initial, true, true))
+
+      const field = cell.getField()
+      // Read the full table on focus so draft edits are reflected in the choices.
+      select.addEventListener('focus', () => {
+        const selected = select.value
+        const values = new Set((cell.getTable().getData() as Row[]).map(row => display(row[field])))
+        values.add(selected)
+        values.delete('')
+        const options = [...values].sort((a, b) => a.localeCompare(b))
+        select.replaceChildren(new Option('All', ''), ...options.map(value => new Option(value, value)))
+        select.value = selected
+      })
+      select.addEventListener('change', () => success(select.value))
+      return select
+    },
+    headerFilterLiveFilter: false,
+    headerFilterFunc: '='
+  }
 }
 
 export function gridColumn (field: string): ColumnDefinition {
@@ -45,9 +77,11 @@ export function gridColumn (field: string): ColumnDefinition {
     widthGrow: wide.has(field) ? 2 : 1,
     formatter: cell => textNode(cell.getValue()),
     tooltip: (_event, cell) => textNode(cell.getValue()),
-    headerFilter: 'input',
-    headerFilterPlaceholder: 'Filter',
-    headerFilterParams: { elementAttributes: { 'aria-label': `Filter ${title}` } },
+    ...(categorical.has(field) ? categoryFilter(title) : {
+      headerFilter: 'input',
+      headerFilterPlaceholder: 'Filter',
+      headerFilterParams: { elementAttributes: { 'aria-label': `Filter ${title}` } }
+    }),
     sorter: narrow.has(field) && field !== 'row' && field !== 'tray' && field !== 'polarity' ? 'number' : undefined
   }
 }

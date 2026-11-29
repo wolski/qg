@@ -213,3 +213,33 @@ def test_editor_tabs_only_show_headings_for_distinct_sections(page: Page, previe
         page.get_by_role("button", name=name, exact=True).click()
         panel = page.get_by_role("group", name=name, exact=True)
         expect(panel.get_by_role("heading")).to_have_text(titles)
+
+
+def test_editor_categorical_filters_combine_and_clear(page: Page, preview_url: str):
+    page.goto(preview_url)
+    page.get_by_role("button", name="Samples", exact=True).click()
+    grid = page.get_by_role("grid", name="Sample types")
+    technology = grid.get_by_role("combobox", name="Filter Technology")
+    sample_type = grid.get_by_role("combobox", name="Filter Sample type")
+
+    technology.focus()
+    expect(technology.get_by_role("option")).to_have_text(
+        ["All", "Lipidomics", "Metabolomics", "Proteomics", "Testing"]
+    )
+    technology.select_option("Proteomics")
+    expect(grid.get_by_role("gridcell", name="autoQC01", exact=True)).to_be_visible()
+    expect(grid.get_by_role("gridcell", name="Metabolomics", exact=True)).to_have_count(0)
+
+    sample_type.focus()
+    sample_type.select_option("QC")
+    expect(grid.get_by_role("gridcell", name="autoQC01", exact=True)).to_be_visible()
+    expect(grid.get_by_role("gridcell", name="Metabolomics", exact=True)).to_have_count(0)
+    expect(grid.get_by_role("gridcell", name="Blank", exact=True)).to_have_count(0)
+
+    technology.focus()
+    technology.select_option(label="All")
+    expect(grid.get_by_role("gridcell", name="Metabolomics", exact=True).first).to_be_visible()
+    expect(grid.get_by_role("gridcell", name="Blank", exact=True)).to_have_count(0)
+    sample_type.focus()
+    sample_type.select_option(label="All")
+    expect(grid.get_by_role("gridcell", name="Blank", exact=True).first).to_be_visible()

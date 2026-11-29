@@ -137,7 +137,8 @@ button.plain { color: #9c3227; }
 .tabulator .tabulator-row .tabulator-cell.tabulator-editable:hover { background: var(--accent-light); }
 .tabulator .tabulator-row .tabulator-cell.tabulator-editing { border-color: var(--accent); }
 .tabulator .tabulator-row .tabulator-cell:focus-visible { outline-offset: -2px; }
-.tabulator .tabulator-header .tabulator-header-filter input,
+.tabulator-header-filter :is(input, select) { height: 27px; }
+.tabulator .tabulator-header .tabulator-header-filter :is(input, select),
 .tabulator .tabulator-row .tabulator-cell.tabulator-editing input {
   min-height: 23px;
   font-size: .78rem;

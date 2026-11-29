@@ -34,7 +34,7 @@ The editor is organized into several tabs:
 ![Overview Tab](../examples/figures/editor_overview.png)
 
 
-Click a cell to edit it. Use column headings for sorting and the fields beneath them for filtering. Wide tables scroll inside the page. **Add row** opens the new row for editing. The delete control at the start of a row stays visible while you scroll across columns.
+Click a cell to edit it. Use column headings for sorting and the controls beneath them for filtering. Columns such as **Technology** and **Sample type** offer dropdowns with the values in the table. Choose **All** to clear a dropdown. Text filters match partial values. Wide tables scroll inside the page. **Add row** opens the new row for editing. The delete control at the start of a row stays visible while you scroll across columns.
 
 ## Common Tasks
 
