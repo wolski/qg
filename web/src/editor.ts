@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import type { TemplateResult } from 'lit'
+import type { PropertyValues, TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 
 import { get, message, post } from './api.ts'
@@ -8,6 +8,9 @@ import './toml-editor.ts'
 import type { EditorBootstrap, Row } from './api.ts'
 import { cascade, choiceLabels, combinationKeys } from './choices.ts'
 import type { Selection } from './choices.ts'
+import { editingSteps, EditorReferences, editorLocations } from './editor-references.ts'
+import type { EditorLocation } from './editor-references.ts'
+import { referenceCompletions } from './toml-references.ts'
 import { alert, PageElement, select, tabBar, textField } from './ui.ts'
 
 const sections = [
@@ -22,10 +25,6 @@ function properties (data: object | undefined): Row[] {
   }))
 }
 
-function subsection (title: string, content: TemplateResult): TemplateResult {
-  return html`<section class="editor-subsection"><h3>${title}</h3>${content}</section>`
-}
-
 export class ConfigEditor extends PageElement {
   static override properties = { data: {attribute: false} }
   data!: EditorBootstrap
@@ -38,6 +37,11 @@ export class ConfigEditor extends PageElement {
   private error = ''
   private result = ''
   private mergeRequest = ''
+  private references!: EditorReferences
+
+  protected override willUpdate (changed: PropertyValues<this>): void {
+    if (changed.has('data')) this.references = new EditorReferences(this.data)
+  }
 
   private changed (): void {
     this.dirty = true
@@ -50,6 +54,46 @@ export class ConfigEditor extends PageElement {
   private chooseSection (section: string): void {
     this.section = section
     this.requestUpdate()
+  }
+
+  private async openLocation (location: EditorLocation): Promise<void> {
+    this.chooseSection(editorLocations[location].tab)
+    await this.updateComplete
+    const target = this.querySelector<HTMLElement>(`[data-editor-location="${location}"]`) ??
+      this.querySelector<HTMLElement>('.editor-fields')
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest' })
+  }
+
+  private locationLink (location: EditorLocation): TemplateResult {
+    const label = editorLocations[location].label
+    return html`<button class="editor-location" type="button" aria-label=${`Open ${label}`} ?disabled=${this.saving}
+      @click=${() => { void this.openLocation(location) }}>${label}</button>`
+  }
+
+  private editingOrder (): TemplateResult {
+    return html`<details class="editor-order">
+      <summary>Editing order</summary>
+      <ol>${editingSteps.map(step => html`<li><strong>${step.label}</strong>
+        <div class="editor-links">${step.locations.map(location => this.locationLink(location))}</div>
+      </li>`)}</ol>
+    </details>`
+  }
+
+  private prerequisites (location: EditorLocation): TemplateResult | typeof nothing {
+    const requires: readonly EditorLocation[] = editorLocations[location].requires
+    if (!requires.length) return nothing
+    const label = location === 'queue_patterns' ? 'For QC injections, check' :
+      location === 'output_formats' ? 'For technology overrides, check' : 'Define entries first in'
+    return html`<div class="editor-prerequisites editor-links" role="group" aria-label="Prerequisites">
+      <span>${label}</span>${requires.map(key => this.locationLink(key))}
+    </div>`
+  }
+
+  private subsection (location: EditorLocation, content: TemplateResult): TemplateResult {
+    return html`<section class="editor-subsection" tabindex="-1" data-editor-location=${location}>
+      <h3>${editorLocations[location].label}</h3>${this.prerequisites(location)}${content}
+    </section>`
   }
 
   private async action (name: 'validate' | 'save' | 'review' | 'reload'): Promise<void> {
@@ -85,21 +129,29 @@ export class ConfigEditor extends PageElement {
     }
   }
 
-  private toml (key: string, label: string): TemplateResult {
+  private toml (key: EditorLocation, label: string): TemplateResult {
+    const choices = key === 'queue_patterns' || key === 'output_formats' || key === 'tech_area_defaults'
+      ? (context: Parameters<typeof referenceCompletions>[2]) => referenceCompletions(this.references, key, context)
+      : undefined
+    const hint = key === 'queue_patterns'
+      ? 'Place the cursor on a technology in a heading or inside an injection array.'
+      : 'Place the cursor on a technology name in a TOML heading.'
     return html`<qg-toml-editor .label=${label} .value=${this.data.toml[key] ?? ''} .locked=${this.saving}
+      .choices=${choices} .choiceHint=${hint}
       @toml-input=${(event: CustomEvent<string>) => {
         this.data.toml[key] = event.detail
         this.changed()
       }}></qg-toml-editor>`
   }
 
-  private table (label: string, rows: Row[], columns: string[]): TemplateResult {
+  private table (key: EditorLocation, label: string, rows: Row[], columns: string[], technology = ''): TemplateResult {
     return html`${keyed(rows, html`<qg-config-table .label=${label} .rows=${rows} .fields=${columns}
+      .references=${this.references.bindings(key, technology)}
       .disabled=${this.saving} @config-change=${this.changed}></qg-config-table>`)}`
   }
 
-  private dataTable (key: string, label: string): TemplateResult {
-    return this.table(label, this.data.tables[key], this.data.table_columns[key])
+  private dataTable (key: EditorLocation, label: string): TemplateResult {
+    return this.table(key, label, this.data.tables[key], this.data.table_columns[key])
   }
 
   private methods (): TemplateResult {
@@ -108,10 +160,10 @@ export class ConfigEditor extends PageElement {
     const options = [...new Set([...this.data.method_options, ...configured])].sort()
     const current = options.includes(this.instrument) ? this.instrument : options[0] ?? ''
     const rows = this.data.methods[current]
-    return html`${select('Technology and instrument', current, options, value => {
+    return html`${this.prerequisites('methods')}${select('Technology and instrument', current, options, value => {
       this.instrument = value; this.requestUpdate()
     })}
-    ${rows ? this.table('Acquisition methods', rows, this.data.method_columns) : current
+    ${rows ? this.table('methods', 'Acquisition methods', rows, this.data.method_columns, current.split('/', 1)[0]) : current
       ? html`<button @click=${() => { this.data.methods[current] = []; this.changed() }}>Create methods table</button>` : nothing}`
   }
 
@@ -144,19 +196,19 @@ export class ConfigEditor extends PageElement {
   private content (): TemplateResult {
     switch (this.section) {
       case 'Overview': return this.overview()
-      case 'Queue Patterns': return this.toml('queue_patterns', 'Queue patterns TOML')
+      case 'Queue Patterns': return html`${this.prerequisites('queue_patterns')}${this.toml('queue_patterns', 'Queue patterns TOML')}`
       case 'Samples': return this.dataTable('samples', 'Sample types')
-      case 'QC Layouts Well': return this.dataTable('qc_layouts_well', 'Well-plate QC positions')
-      case 'QC Layouts Tip': return this.dataTable('qc_layouts_tip', 'Tip-plate QC positions')
-      case 'Instrument Config': return this.dataTable('instrument_configs', 'Instrument and sampler defaults')
+      case 'QC Layouts Well': return html`${this.prerequisites('qc_layouts_well')}${this.dataTable('qc_layouts_well', 'Well-plate QC positions')}`
+      case 'QC Layouts Tip': return html`${this.prerequisites('qc_layouts_tip')}${this.dataTable('qc_layouts_tip', 'Tip-plate QC positions')}`
+      case 'Instrument Config': return html`${this.prerequisites('instrument_configs')}${this.dataTable('instrument_configs', 'Instrument and sampler defaults')}`
       case 'Tech Area Defaults': return this.toml('tech_area_defaults', 'Technology defaults TOML')
       case 'Formatting': return html`
-        ${subsection('Instrument files and paths', this.dataTable('instruments', 'Instrument files and paths'))}
-        ${subsection('Output formats', this.toml('output_formats', 'Output formats TOML'))}`
+        ${this.subsection('instruments', this.dataTable('instruments', 'Instrument files and paths'))}
+        ${this.subsection('output_formats', this.toml('output_formats', 'Output formats TOML'))}`
       case 'Position': return html`
-        ${subsection('Sampler and plate layouts', this.dataTable('sampler_plate_layouts', 'Sampler and plate layouts'))}
-        ${subsection('Samplers', this.toml('samplers', 'Samplers TOML'))}
-        ${subsection('Plate layouts', this.toml('plate_layouts', 'Plate layouts TOML'))}`
+        ${this.subsection('sampler_plate_layouts', this.dataTable('sampler_plate_layouts', 'Sampler and plate layouts'))}
+        ${this.subsection('samplers', this.toml('samplers', 'Samplers TOML'))}
+        ${this.subsection('plate_layouts', this.toml('plate_layouts', 'Plate layouts TOML'))}`
       case 'Methods': return this.methods()
       default: return html`<p class="muted editor-count">${this.data.overview.length} configurations</p>
         <qg-table .rows=${this.data.overview} label="All combinations"></qg-table>`
@@ -192,8 +244,9 @@ export class ConfigEditor extends PageElement {
           ${this.mergeRequest ? html`<a href=${this.mergeRequest} target="_blank" rel="noopener">Open merge request</a>` : nothing}</p>` : nothing}
       </section>
       <section class="panel output">
+        ${this.editingOrder()}
         ${tabBar(sections, this.section, section => this.chooseSection(section))}
-        <fieldset class="view editor-fields" aria-label=${this.section} ?disabled=${this.saving}>
+        <fieldset class="view editor-fields" aria-label=${this.section} tabindex="-1" ?disabled=${this.saving}>
           ${this.content()}
         </fieldset>
       </section>

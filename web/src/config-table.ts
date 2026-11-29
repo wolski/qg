@@ -1,10 +1,12 @@
 import { html } from 'lit'
-import type { TemplateResult } from 'lit'
+import type { PropertyValues, TemplateResult } from 'lit'
 import type { CellComponent, ColumnDefinition, Tabulator } from 'tabulator-tables'
 
 import type { Cell, Row } from './api.ts'
+import { editorLocations } from './editor-references.ts'
+import type { References } from './editor-references.ts'
 import { gridColumn, gridKey } from './table.ts'
-import { PageElement } from './ui.ts'
+import { display, PageElement } from './ui.ts'
 
 const numeric = new Set(['level', 'inj_vol', 'col', 'position_start', 'position_end'])
 const enumOptions: Record<string, string[]> = {
@@ -13,11 +15,15 @@ const enumOptions: Record<string, string[]> = {
 }
 
 export class ConfigTable extends PageElement {
-  static override properties = { label: {type: String}, rows: {attribute: false}, fields: {attribute: false}, disabled: {type: Boolean} }
+  static override properties = {
+    label: {type: String}, rows: {attribute: false}, fields: {attribute: false},
+    references: {attribute: false}, disabled: {type: Boolean}
+  }
 
   label = ''
   rows!: Row[]
   fields!: string[]
+  references: References = {}
   disabled = false
 
   private nextKey = 0
@@ -36,6 +42,14 @@ export class ConfigTable extends PageElement {
     this.columns = [this.removeColumn(), ...this.fields.map(field => this.editableColumn(field))]
   }
 
+  protected override updated (changed: PropertyValues<this>): void {
+    if (changed.has('references')) {
+      for (const row of this.grid?.getRows() ?? []) {
+        if (!row.getElement().querySelector('.tabulator-editing')) row.reformat()
+      }
+    }
+  }
+
   private indexed (row: Row): Row {
     const id = this.nextKey++
     this.draft.set(id, row)
@@ -44,6 +58,50 @@ export class ConfigTable extends PageElement {
 
   private editableColumn (field: string): ColumnDefinition {
     const base = { ...gridColumn(field), editable: () => !this.disabled }
+    if (this.references[field]) {
+      const choices = (cell: CellComponent) => this.references[field].choices(cell.getRow().getData() as Row)
+      const source = editorLocations[this.references[field].source].label
+      const message = (cell: CellComponent): string => {
+        const options = choices(cell)
+        const value = display(cell.getValue())
+        if (!options) return 'Fix the prerequisite TOML to refresh choices.'
+        return value && !options.includes(value) ? `Unresolved reference. Check ${source} and the preceding fields.` : ''
+      }
+      return {
+        ...base,
+        formatter: cell => {
+          const text = document.createElement('span')
+          text.textContent = display(cell.getValue())
+          const problem = message(cell)
+          cell.getElement().classList.toggle('config-reference-missing', Boolean(problem))
+          if (problem) text.title = problem
+          return text
+        },
+        tooltip: (_event, cell) => {
+          const text = document.createElement('span')
+          text.textContent = message(cell) || display(cell.getValue())
+          return text
+        },
+        editor: (cell, onRendered, success, cancel) => {
+          const select = document.createElement('select')
+          select.setAttribute('aria-label', `Edit ${base.title}`)
+          const current = display(cell.getValue())
+          const options = choices(cell)
+          const placeholder = !options ? 'Fix the prerequisite TOML' : options.length ? 'Choose…' : `Check ${source} first`
+          select.add(new Option(!current || !options?.length ? placeholder : 'Clear selection', ''))
+          for (const option of options ?? []) select.add(new Option(option, option))
+          if (current && !options?.includes(current)) select.add(new Option(options ? `${current} (unresolved)` : current, current))
+          select.value = current
+          onRendered(() => select.focus({ preventScroll: true }))
+          select.addEventListener('change', () => success(select.value))
+          select.addEventListener('blur', () => cancel(current))
+          select.addEventListener('keydown', event => {
+            if (event.key === 'Escape') cancel(current)
+          })
+          return select
+        }
+      }
+    }
     if (enumOptions[field]) {
       return { ...base, editor: 'list', editorParams: { values: enumOptions[field], autocomplete: true, listOnEmpty: true, allowEmpty: true } }
     }
@@ -79,6 +137,7 @@ export class ConfigTable extends PageElement {
     const value = String(cell.getValue() ?? '')
     const typed: Cell = value === '' ? null : numeric.has(field) && Number.isFinite(Number(value)) ? Number(value) : value
     row[field] = typed
+    cell.getRow().reformat()
     this.changed()
   }
 

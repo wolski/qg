@@ -38,6 +38,10 @@ Click a cell to edit it. Use column headings for sorting and the controls beneat
 
 ## Configuration dependencies and editing order
 
+Open **Editing order** above the tabs and choose a definition to go straight to it. Dependent sections also link to their prerequisites. Double-click a reference cell to choose an entry from the current draft. Changing a source entry leaves any references to it visible so you can decide whether to replace or clear them.
+
+In **Queue Patterns**, put the cursor on a sample ID or after an opening bracket or comma in an injection array, then use **Choose reference** or `Ctrl+Space`. Suggestions come from the pattern's technology. The same control offers technologies in pattern headings, technology-specific output format headings, and technology defaults.
+
 Follow the arrows from the definitions you create first to the configurations that use them. Dotted arrows show conditional dependencies. Reuse existing definitions when adding a sample, pattern, or instrument.
 
 ```mermaid

@@ -121,6 +121,8 @@ def test_toml_editors_highlight_config_and_support_undo(page: Page, preview_url:
         page.get_by_role("button", name=section, exact=True).click()
         for name in names:
             field = page.get_by_role("textbox", name=name)
+            field.scroll_into_view_if_needed()
+            field.press("PageDown")
             expect(field.locator(".tok-propertyName").first).to_be_visible()
     expect(page.locator(".cm-lineNumbers")).to_have_count(2)
 
@@ -243,3 +245,72 @@ def test_editor_categorical_filters_combine_and_clear(page: Page, preview_url: s
     sample_type.focus()
     sample_type.select_option(label="All")
     expect(grid.get_by_role("gridcell", name="Blank", exact=True).first).to_be_visible()
+
+
+def test_editor_prerequisites_and_draft_sample_references(page: Page, preview_url: str):
+    page.goto(preview_url)
+    page.get_by_text("Editing order", exact=True).click()
+    guide = page.locator(".editor-order")
+    guide.get_by_role("button", name="Open QC Layouts Well", exact=True).click()
+    well = page.get_by_role("group", name="QC Layouts Well", exact=True)
+    well.get_by_role("group", name="Prerequisites").get_by_role("button", name="Open Samples", exact=True).click()
+    samples = page.get_by_role("grid", name="Sample types")
+    sample = samples.get_by_role("row").filter(has_text="autoQC01")
+    sample.get_by_role("gridcell", name="QC01", exact=True).dblclick()
+    name = samples.get_by_role("textbox", name="Edit Sample ID")
+    name.fill("DraftQC")
+    name.press("Enter")
+
+    guide.get_by_role("button", name="Open QC Layouts Well", exact=True).click()
+    layout = well.get_by_role("grid", name="Well-plate QC positions")
+    vanquish = layout.get_by_role("row").filter(has_text="Vanquish_54")
+    position = vanquish.get_by_role("gridcell", name="QC01", exact=True).first
+    expect(position.get_by_text("QC01")).to_have_attribute("title", re.compile("Unresolved reference"))
+    position.dblclick()
+    choices = layout.get_by_role("combobox", name="Edit Sample ID")
+    expect(choices.get_by_role("option", name="DraftQC", exact=True)).to_have_count(1)
+    expect(choices.get_by_role("option", name="pooledQC", exact=True)).to_have_count(0)
+    choices.select_option("DraftQC")
+    expect(layout.get_by_role("gridcell", name="DraftQC", exact=True)).to_be_visible()
+
+
+def test_editor_position_dropdown_uses_a_new_sampler_from_draft_toml(page: Page, preview_url: str):
+    page.goto(preview_url)
+    page.get_by_role("button", name="Position", exact=True).click()
+    source = page.request.get(f"{preview_url}api/bootstrap").json()["toml"]["samplers"]
+    field = page.get_by_role("textbox", name="Samplers TOML")
+    field.fill(f'{source}\n[DraftSampler]\nsampler_type = "well"\ntrays = ["B"]\nposition_fun = "string_concat"\n')
+
+    mappings = page.get_by_role("grid", name="Sampler and plate layouts")
+    mappings.get_by_role("gridcell", name="Vanquish", exact=True).first.dblclick()
+    sampler = mappings.get_by_role("combobox", name="Edit Sampler")
+    sampler.select_option("DraftSampler")
+    expect(mappings.get_by_role("gridcell", name="DraftSampler", exact=True)).to_be_visible()
+
+
+def test_editor_toml_reference_choices_are_scoped_and_undoable(page: Page, preview_url: str):
+    page.goto(preview_url)
+    page.get_by_role("button", name="Queue Patterns", exact=True).click()
+    field = page.get_by_role("textbox", name="Queue patterns TOML")
+    field.fill("[Proteomics.draft]\nstart = []")
+    field.press("ArrowLeft")
+    page.get_by_role("button", name="Choose reference", exact=True).click()
+    choices = page.get_by_role("listbox")
+    expect(choices.get_by_role("option", name="pooledQC", exact=True)).to_have_count(0)
+    choices.get_by_role("option", name="QC01", exact=True).click()
+    expect(field).to_contain_text('start = ["QC01"]')
+    field.press("ControlOrMeta+z")
+    expect(field).to_contain_text("start = []")
+
+
+def test_editor_default_pattern_choices_match_the_sampler_qc_layouts(page: Page, preview_url: str):
+    page.goto(preview_url)
+    page.get_by_role("button", name="Instrument Config", exact=True).click()
+    table = page.get_by_role("grid", name="Instrument and sampler defaults")
+    tips = table.get_by_role("row").filter(has_text="ASTRAL_1").filter(has_text="Evosep")
+    tips.get_by_role("gridcell", name="evosep_qc", exact=True).dblclick()
+
+    patterns = table.get_by_role("combobox", name="Edit Default pattern")
+    expect(patterns.get_by_role("option", name="evosep_qc", exact=True)).to_have_count(1)
+    expect(patterns.get_by_role("option", name="standard", exact=True)).to_have_count(0)
+    expect(patterns.get_by_role("option", name="no_layout", exact=True)).to_have_count(0)

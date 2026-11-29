@@ -12,6 +12,7 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.1",
     "@codemirror/language": "6.13.1",
     "@codemirror/legacy-modes": "6.5.5",
@@ -20,7 +21,8 @@
     "@lezer/highlight": "1.2.5",
     "lit": "3.2.1",
     "plotly.js-dist-min": "4.0.0",
-    "tabulator-tables": "6.5.2"
+    "tabulator-tables": "6.5.2",
+    "toml-eslint-parser": "1.0.3"
   },
   "devDependencies": {
     "@types/node": "24.13.6",

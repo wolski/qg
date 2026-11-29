@@ -139,17 +139,30 @@ button.plain { color: #9c3227; }
 .tabulator .tabulator-row .tabulator-cell:focus-visible { outline-offset: -2px; }
 .tabulator-header-filter :is(input, select) { height: 27px; }
 .tabulator .tabulator-header .tabulator-header-filter :is(input, select),
-.tabulator .tabulator-row .tabulator-cell.tabulator-editing input {
+.tabulator .tabulator-row .tabulator-cell.tabulator-editing :is(input, select) {
   min-height: 23px;
   font-size: .78rem;
   padding: 2px 5px;
 }
+.tabulator .tabulator-row .tabulator-cell.tabulator-editing select { height: 100%; }
+.tabulator .tabulator-row .tabulator-cell.config-reference-missing { color: #872d23; background: #fff1ee; }
 .grid-help { margin: .45rem 0 0; }
 button.grid-delete { min-height: 23px; min-width: 23px; padding: 0; line-height: 1; color: #872d23; }
 .chart { overflow: auto; min-width: 0; }
 pre { background: #eff4f4; border: 1px solid var(--line); border-radius: 6px; padding: .85rem; max-width: 100%; max-height: 38rem; overflow: auto; }
 .editor-fields { border: 0; margin: 0; min-inline-size: 0; width: 100%; padding-block: .75rem; }
 .editor-subsection + .editor-subsection { margin-top: 1.25rem; }
+.editor-subsection, .editor-fields { scroll-margin-top: 8rem; }
+.editor-order { margin: 0; padding: .4rem 1rem; border-bottom: 1px solid var(--line); font-size: .85rem; }
+.editor-order summary { padding: 0; }
+.editor-order ol { margin: .65rem 0 .45rem; padding-left: 1.35rem; }
+.editor-order li + li { margin-top: .4rem; }
+.editor-links { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; }
+.editor-prerequisites { margin-bottom: .4rem; color: var(--muted); font-size: .8rem; }
+button.editor-location { min-height: 24px; padding: 0 .3rem; border: 0; color: var(--accent); background: transparent; text-decoration: underline; text-underline-offset: 2px; }
+button.editor-location:hover { background: var(--accent-light); }
+.toml-reference-tools { margin-bottom: .45rem; }
+.toml-reference-tools button { min-height: 28px; padding: .15rem .55rem; font-size: .8rem; }
 .editor-count { margin: 0; }
 .config-table-toolbar { justify-content: flex-end; }
 .table-header { margin-top: 1rem; }

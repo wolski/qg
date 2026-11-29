@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Guide configuration edits through their prerequisites and offer draft-aware reference choices in tables and TOML.
+
 ### Changed
 - Replaced the local queue app, B-Fabric queue app and configuration editor with a shared Lit/Vite frontend served by FastAPI.
 - Use compact Tabulator grids for configuration editing, queue previews, sample editing, and B-Fabric order selection.
