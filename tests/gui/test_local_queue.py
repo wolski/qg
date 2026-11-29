@@ -1,6 +1,7 @@
 """Standalone queue scenarios from the original local browser suite."""
 
 import csv
+import json
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,7 @@ from playwright.sync_api import Page, expect
 
 from qg.apps.integrations.example_params import read_example_params
 from qg.apps.integrations.example_samples import read_example_sample_table
-from tests.gui.queue_browser import choose, download, expect_plate_and_timeline, read_queue_csv, vanquish
+from tests.gui.queue_browser import choose, download, expect_plate_and_timeline, read_queue_csv, tab, vanquish
 
 
 @pytest.mark.parametrize("source", ["uploaded CSV", "bundled table"])
@@ -74,6 +75,38 @@ def test_bundled_replay_displays_read_only_settings_and_a_download(page: Page, l
     expect(page.get_by_role("grid", name="Formatted queue")).to_be_visible()
     expect(page.get_by_role("link", name="Download queue file")).to_be_visible()
     expect(page.get_by_role("alert")).to_have_count(0)
+
+
+@pytest.mark.parametrize("replay, queue_type", [(False, "Plate"), (True, "Vial")])
+def test_parameters_show_summary_and_fold_read_only_json(page: Page, local_url: str, replay: bool, queue_type: str):
+    page.goto(local_url)
+    if replay:
+        choose(page, "Bundled saved runs", "repro_proteomics_12")
+    else:
+        choose(page, "Bundled sample tables", "plate_5x5")
+        choose(page, "Technology", "Proteomics")
+        vanquish(page)
+    expect(page.get_by_role("grid", name="Formatted queue")).to_be_visible()
+    tab(page, "Parameters")
+
+    results = page.get_by_role("region", name="Queue results")
+    expect(results.get_by_text("ASTRAL_1", exact=True)).to_be_visible()
+    expect(results.get_by_text(queue_type, exact=True)).to_be_visible()
+    viewer = results.get_by_role("textbox", name="Parameters JSON")
+    expect(viewer).to_have_attribute("aria-readonly", "true")
+    technology = viewer.locator(".tok-string").and_(viewer.get_by_text('"Proteomics"', exact=True))
+    expect(technology.first).to_be_visible()
+    results.locator('.cm-foldGutter [title="Fold line"]').first.click()
+    expect(technology).to_have_count(0)
+    viewer.locator('.cm-foldPlaceholder[title="unfold"]').click()
+    expect(technology.first).to_be_visible()
+
+    filename, path = download(page, "Download Parameters JSON")
+    expect(results.get_by_text(filename, exact=True)).to_be_visible()
+    payload = json.loads(path.read_text())
+    assert payload["parameters"]["queue_type"] == queue_type
+    assert payload["parameters"]["instrument"] == "ASTRAL_1"
+    assert payload["resolved_config"]
 
 
 def test_uploaded_replay_uses_its_embedded_output_format(page: Page, local_url: str, tmp_path: Path):

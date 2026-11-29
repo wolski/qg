@@ -198,7 +198,9 @@ export class QueuePage extends PageElement {
 
   private async loadParameters (run: Run): Promise<void> {
     try {
-      const json = await getText(`api/queue/runs/${run.id}/parameters`)
+      const [json] = await Promise.all([
+        getText(`api/queue/runs/${run.id}/parameters`), import('./parameters-json.ts')
+      ])
       if (this.run?.id === run.id) this.parameters = json
     } catch (error) {
       if (this.run?.id === run.id) this.downloadError = message(error)
@@ -636,6 +638,30 @@ export class QueuePage extends PageElement {
       <qg-table .rows=${rows} label="Valid combinations"></qg-table>`
   }
 
+  private parameterView (run: Run): TemplateResult {
+    const params = run.parameters
+    const facts = [
+      ['Queue name', params.queue_name],
+      ['Technology', params.tech_area],
+      ['Instrument', params.instrument],
+      ['Sampler', params.sampler],
+      ['Queue type', params.queue_type],
+      ['Queue pattern', params.queue_pattern],
+      ['QC layout', params.qc_layout_name],
+      ['Seed', params.seed]
+    ]
+    const path = `api/queue/runs/${run.id}/parameters`
+    return html`<div class="result-bar">
+      <p class="muted">${run.params_name}</p>
+      <a class="button primary" href=${url(path)}
+        @click=${(event: Event) => this.download(event, path, run.params_name)}>Download Parameters JSON</a>
+    </div>
+    <dl class="parameter-summary" aria-label="Run settings">${facts.map(([label, value]) =>
+      html`<div><dt>${label}</dt><dd>${display(value)}</dd></div>`)}
+    </dl>
+    ${this.parameters ? html`<qg-parameters-json .value=${this.parameters}></qg-parameters-json>` : nothing}`
+  }
+
   private content (): TemplateResult {
     if (this.tab === 'Valid combinations') return this.combinations()
     if (this.tab === 'Edit samples' && !this.replaying) {
@@ -656,13 +682,7 @@ export class QueuePage extends PageElement {
     if (this.tab === 'Visualizations') {
       return html`<qg-chart .runId=${this.run.id}></qg-chart>`
     }
-    if (this.tab === 'Parameters') {
-      const path = `api/queue/runs/${this.run.id}/parameters`
-      const name = this.run.params_name
-      return html`<a class="button primary" href=${url(path)}
-          @click=${(event: Event) => this.download(event, path, name)}>Download Parameters JSON</a>
-        ${this.parameters ? html`<pre>${this.parameters}</pre>` : nothing}`
-    }
+    if (this.tab === 'Parameters') return this.parameterView(this.run)
     return this.preview(this.run)
   }
 

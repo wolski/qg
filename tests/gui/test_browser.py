@@ -147,10 +147,11 @@ def test_late_generation_response_does_not_replace_the_current_draft(page: Page,
         field.fill("older")
     field.fill("newer")
     page.get_by_role("button", name="Parameters", exact=True).click()
-    expect(page.locator(".view pre")).to_contain_text('"queue_name": "newer"')
+    viewer = page.get_by_role("textbox", name="Parameters JSON")
+    expect(viewer).to_contain_text('"queue_name": "newer"')
     route, response = pending.pop()
     route.fulfill(response=response)
-    expect(page.locator(".view pre")).to_contain_text('"queue_name": "newer"')
+    expect(viewer).to_contain_text('"queue_name": "newer"')
 
 
 def test_editor_grid_edits_filters_and_preserves_draft_at_small_width(page: Page, preview_url: str):

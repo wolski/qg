@@ -25,7 +25,7 @@ def main() -> None:
         page.screenshot(path=args.output_dir / "qg_gui_41786_queue_preview.png", full_page=True)
 
         page.get_by_role("button", name="Parameters", exact=True).click()
-        expect(page.locator(".view pre")).to_be_visible()
+        expect(page.get_by_role("textbox", name="Parameters JSON")).to_be_visible()
         page.screenshot(path=args.output_dir / "qg_gui_41786_parameters.png", full_page=True)
 
         page.get_by_role("button", name="Edit samples", exact=True).click()

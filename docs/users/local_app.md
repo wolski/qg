@@ -65,9 +65,7 @@ Selection** tab lets you uncheck samples or reorder them.
 ## 3. Download
 
 On the **Queue Preview** tab the **Download Queue File** button is enabled as soon
-as a queue is generated (no upload step). The **Parameters** tab offers
-**Download Params JSON** — keep it for reproducibility; feeding it back through the
-CLI (`qg params.json -o queue.csv`) regenerates the same queue.
+as a queue is generated (no upload step). The **Parameters** tab summarizes the run settings above a read-only JSON viewer. Use the arrows beside the line numbers to fold and unfold objects or arrays. Keep the file from **Download Parameters JSON** for reproducibility. Feeding it back through the CLI (`qg params.json -o queue.csv`) regenerates the same queue.
 
 ## Reproduce a saved run
 

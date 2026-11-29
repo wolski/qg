@@ -122,7 +122,7 @@ export class TomlEditor extends PageElement {
     return html`${this.choices ? html`<div class="button-row toml-reference-tools">
       <button type="button" ?disabled=${this.locked} @click=${this.showChoices}>Choose reference</button>
       ${this.showHint ? html`<span class="muted" role="status">${this.choiceHint}</span>` : nothing}
-    </div>` : nothing}<div class="toml-editor-host"></div>`
+    </div>` : nothing}<div class="toml-editor-host code-editor"></div>`
   }
 }
 
