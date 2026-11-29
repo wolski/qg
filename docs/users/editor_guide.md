@@ -29,12 +29,62 @@ The editor is organized into several tabs:
 - **Samples**: Define available sample types (CSV table).
 - **QC Layouts Well**: Define where QC/Blank samples are located on well plates (CSV table).
 - **QC Layouts Tip**: Define where QC/Blank samples are located on tip plates (CSV table).
-- **UI**: Configure which patterns are available for each instrument in the main app.
+- **Instrument Config**: Choose which instrument and sampler pairs appear in the queue app and set their output formats and default patterns.
 
 ![Overview Tab](../examples/figures/editor_overview.png)
 
 
 Click a cell to edit it. Use column headings for sorting and the controls beneath them for filtering. Columns such as **Technology** and **Sample type** offer dropdowns with the values in the table. Choose **All** to clear a dropdown. Text filters match partial values. Wide tables scroll inside the page. **Add row** opens the new row for editing. The delete control at the start of a row stays visible while you scroll across columns.
+
+## Configuration dependencies and editing order
+
+Follow the arrows from the definitions you create first to the configurations that use them. Dotted arrows show conditional dependencies. Reuse existing definitions when adding a sample, pattern, or instrument.
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: stepAfter
+---
+flowchart LR
+    accTitle: Queue generator configuration dependencies
+    accDescr: Define samples, plates, samplers, instruments, and formats before adding layouts, patterns, methods, and instrument defaults. The steps below describe the dependencies and their conditions.
+    samples["Samples"]
+    plates["Plate layouts"]
+    samplers["Samplers"]
+    instruments["Instrument files<br/>and paths"]
+    formats["Output formats"]
+    qc["QC Layouts<br/>Well or Tip"]
+    mapping["Sampler and<br/>plate layouts"]
+    patterns["Queue Patterns"]
+    methods["Methods"]
+    config["Instrument Config"]
+
+    samples --> qc
+    plates --> qc
+    plates --> mapping
+    samplers --> mapping
+    samples --> patterns
+    qc -.-> patterns
+    samples -.-> formats
+    samples -.-> methods
+    instruments --> methods
+    instruments --> config
+    methods --> config
+    mapping --> config
+    formats --> config
+    patterns --> config
+```
+
+1. **Define the samples and hardware.** In **Samples**, give each technology a `default` row for user samples and assign IDs to its QC samples and blanks. In **Position**, define the sampler type and trays under **Samplers**, and the plate geometry under **Plate layouts**. In **Formatting**, add the technology and instrument under **Instrument files and paths** and define any new **Output formats**. Technology-specific output column overrides use technology names from **Samples**.
+2. **Connect the sampler and add QC positions.** In **Position → Sampler and plate layouts**, pair the sampler and plate and choose the queue type (`Vial` or `Plate`). In **QC Layouts Well** or **QC Layouts Tip**, use the table for the sampler type and enter each sample ID and its position for the technology, plate, and QC layout name.
+3. **Write the pattern.** In **Queue Patterns**, use sample IDs from the same technology. A pattern that injects QC needs one layout containing **all** its sample IDs, including blanks. To use it on a particular sampler and plate, that layout must match the sampler type and plate.
+4. **Add acquisition methods.** In **Methods**, select the technology and instrument from **Formatting** and use **Create methods table** for a new instrument. Set `methods_file` in **Formatting** to `methods/<Technology>/<Instrument>_methods.csv` so qg can find the file written by the editor. The Methods column `sample_type` takes `default` or an ID from **Samples**, such as `QC01`. For each instrument and polarity, the `default` and pattern sample IDs that have explicit method rows must share a `method_name`.
+5. **Expose the instrument in the queue app.** In **Instrument Config**, add a row for the technology, instrument, and sampler, then choose the output format and default pattern. Use a default pattern that can run with the sampler's plate and QC layout.
+
+You can edit **Tech Area Defaults** independently. Its `allow_no_layout` setting controls whether the queue app offers queues without QC injections or reserved positions.
+
+**Overview** and **All Combinations** derive their rows from the loaded configuration. After saving or merging a change, reload the saved configuration and check that **All Combinations** includes the intended instrument, sampler, plate layout, QC layout, and pattern.
 
 ## Common Tasks
 
@@ -61,7 +111,7 @@ end = ["clean", "QC01", "QC02"]
 separation = ["clean"]             # Optional: injected between project blocks
 ```
 
-*   **Sample IDs** (e.g., "clean", "QC01"): Must be defined in the **Samples** tab, and the QC samples among them must have positions in the **QC Layouts Well** (or Tip) tab.
+All sample IDs in the pattern, including `clean` and the QC IDs, must be defined in **Samples** and covered by one compatible **QC Layouts Well** or **QC Layouts Tip** layout.
 
 ### 2. How to Add a New QC Sample
 
@@ -73,6 +123,7 @@ Adding a new QC sample involves three steps: defining the sample, placing it on 
     *   **tech_area**: e.g., `Metabolomics`
     *   **sample_id**: Unique identifier (e.g., `NewStd_Mix`). **No spaces.**
     *   **sample_name**: Descriptive name (e.g., `New Standard Mix`).
+    *   **sample_type**: Output category (e.g., `QC`).
     *   **description**: Description of what it is.
     *   **inj_vol**: Injection volume in µL.
     *   **file_name_template**: Naming convention for the raw file.
@@ -106,6 +157,6 @@ start = ["blank", "NewStd_Mix", "pooledQC"]
 
 ## Validate and Save
 
-1.  Click the **Validate** button at the bottom of the app to ensure your configuration is consistent (e.g., verifying that all sample IDs in patterns exist in the Samples table).
-2.  If validation passes, click **Save All** to write changes to disk, or **Submit for Review** if in review mode.
-3.  In preview mode, use **Reload Original** to discard browser edits. Preview mode never writes changes to disk.
+1.  Click **Validate** above the tabs. It checks sample references, pattern coverage by QC layouts, common method names, and technology-specific output columns. Also check that the instrument, sampler, plate layout, output format, and methods file named in your changes all exist, and that the default pattern is available for the intended combination. Some of these references are resolved when loading the configuration or building a queue.
+2.  If validation passes, click **Save all** to write changes to disk, or **Submit for review** in review mode.
+3.  In preview mode, use **Reload original** to discard browser edits. Preview mode supports validation of the browser draft.
