@@ -29,7 +29,7 @@ def main() -> None:
         page.goto(args.url)
         for label, slug in TABS.items():
             page.get_by_role("button", name=label, exact=True).click()
-            expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
+            expect(page.get_by_role("group", name=label, exact=True)).to_be_visible()
             if label == "Queue Patterns":
                 editor = page.get_by_role("textbox", name="Queue patterns TOML")
                 expect(editor.locator(".tok-propertyName").first).to_be_visible()

@@ -22,6 +22,10 @@ function properties (data: object | undefined): Row[] {
   }))
 }
 
+function subsection (title: string, content: TemplateResult): TemplateResult {
+  return html`<section class="editor-subsection"><h3>${title}</h3>${content}</section>`
+}
+
 export class ConfigEditor extends PageElement {
   static override properties = { data: {attribute: false} }
   data!: EditorBootstrap
@@ -146,13 +150,16 @@ export class ConfigEditor extends PageElement {
       case 'QC Layouts Tip': return this.dataTable('qc_layouts_tip', 'Tip-plate QC positions')
       case 'Instrument Config': return this.dataTable('instrument_configs', 'Instrument and sampler defaults')
       case 'Tech Area Defaults': return this.toml('tech_area_defaults', 'Technology defaults TOML')
-      case 'Formatting': return html`${this.dataTable('instruments', 'Instrument files and paths')}
-        ${this.toml('output_formats', 'Output formats TOML')}`
-      case 'Position': return html`${this.dataTable('sampler_plate_layouts', 'Sampler and plate layouts')}
-        ${this.toml('samplers', 'Samplers TOML')}${this.toml('plate_layouts', 'Plate layouts TOML')}`
+      case 'Formatting': return html`
+        ${subsection('Instrument files and paths', this.dataTable('instruments', 'Instrument files and paths'))}
+        ${subsection('Output formats', this.toml('output_formats', 'Output formats TOML'))}`
+      case 'Position': return html`
+        ${subsection('Sampler and plate layouts', this.dataTable('sampler_plate_layouts', 'Sampler and plate layouts'))}
+        ${subsection('Samplers', this.toml('samplers', 'Samplers TOML'))}
+        ${subsection('Plate layouts', this.toml('plate_layouts', 'Plate layouts TOML'))}`
       case 'Methods': return this.methods()
-      default: return html`<p class="muted">${this.data.overview.length} configurations</p>
-        <qg-table .rows=${this.data.overview}></qg-table>`
+      default: return html`<p class="muted editor-count">${this.data.overview.length} configurations</p>
+        <qg-table .rows=${this.data.overview} label="All combinations"></qg-table>`
     }
   }
 
@@ -186,8 +193,8 @@ export class ConfigEditor extends PageElement {
       </section>
       <section class="panel output">
         ${tabBar(sections, this.section, section => this.chooseSection(section))}
-        <fieldset class="view editor-fields" ?disabled=${this.saving}>
-          <h2>${this.section}</h2>${this.content()}
+        <fieldset class="view editor-fields" aria-label=${this.section} ?disabled=${this.saving}>
+          ${this.content()}
         </fieldset>
       </section>
     </main>`

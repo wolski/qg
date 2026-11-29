@@ -147,10 +147,12 @@ button.plain { color: #9c3227; }
 button.grid-delete { min-height: 23px; min-width: 23px; padding: 0; line-height: 1; color: #872d23; }
 .chart { overflow: auto; min-width: 0; }
 pre { background: #eff4f4; border: 1px solid var(--line); border-radius: 6px; padding: .85rem; max-width: 100%; max-height: 38rem; overflow: auto; }
-.editor-fields { border: 0; margin: 0; min-inline-size: 0; width: 100%; }
+.editor-fields { border: 0; margin: 0; min-inline-size: 0; width: 100%; padding-block: .75rem; }
+.editor-subsection + .editor-subsection { margin-top: 1.25rem; }
+.editor-count { margin: 0; }
+.config-table-toolbar { justify-content: flex-end; }
 .table-header { margin-top: 1rem; }
-qg-toml-editor { display: block; min-width: 0; margin-top: 1rem; }
-.toml-editor-label { display: block; margin-bottom: .35rem; color: var(--muted); font-size: .83rem; font-weight: 650; }
+qg-toml-editor { display: block; min-width: 0; }
 .toml-editor-host .cm-editor {
   height: clamp(16rem, 52vh, 36rem);
   border: 1px solid #c8d7db;

@@ -185,3 +185,31 @@ def test_editor_grid_edits_filters_and_preserves_draft_at_small_width(page: Page
 
     page.get_by_role("button", name="Validate", exact=True).click()
     expect(page.get_by_text("Configuration is valid.", exact=True)).to_be_visible()
+
+
+def test_editor_tabs_only_show_headings_for_distinct_sections(page: Page, preview_url: str):
+    page.goto(preview_url)
+    for name in (
+        "Samples",
+        "Queue Patterns",
+        "QC Layouts Well",
+        "QC Layouts Tip",
+        "Instrument Config",
+        "Tech Area Defaults",
+        "Methods",
+        "All Combinations",
+    ):
+        page.get_by_role("button", name=name, exact=True).click()
+        panel = page.get_by_role("group", name=name, exact=True)
+        expect(panel).to_be_visible()
+        expect(panel.get_by_role("heading")).to_have_count(0)
+
+    headings = {
+        "Formatting": ["Instrument files and paths", "Output formats"],
+        "Position": ["Sampler and plate layouts", "Samplers", "Plate layouts"],
+        "Overview": ["Sampler", "Queue pattern", "QC positions", "Methods"],
+    }
+    for name, titles in headings.items():
+        page.get_by_role("button", name=name, exact=True).click()
+        panel = page.get_by_role("group", name=name, exact=True)
+        expect(panel.get_by_role("heading")).to_have_text(titles)

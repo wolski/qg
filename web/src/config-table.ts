@@ -114,17 +114,13 @@ export class ConfigTable extends PageElement {
   }
 
   protected override render (): TemplateResult {
-    return html`<div class="result-bar table-header">
-      <h3>${this.label}</h3>
-      <div class="button-row">
-        <span class="muted">${this.rows.length} rows</span>
-        <button type="button" ?disabled=${!this.grid || this.disabled} @click=${() => { void this.add() }}>Add row</button>
-      </div>
+    return html`<div class="button-row config-table-toolbar">
+      <span class="muted">${this.rows.length} rows</span>
+      <button type="button" ?disabled=${!this.grid || this.disabled} @click=${() => { void this.add() }}>Add row</button>
     </div>
     <qg-table .rows=${this.gridRows} .columns=${this.columns} .label=${this.label}
       @grid-ready=${(event: CustomEvent<Tabulator>) => { this.grid = event.detail; this.requestUpdate() }}
       @grid-edit=${(event: CustomEvent<CellComponent>) => this.edit(event.detail)}></qg-table>
-    <p class="grid-help muted">Click a cell to edit. Use the column headers to sort or filter.</p>
     ${this.error ? html`<p class="notice error" role="alert">${this.error}</p>` : ''}`
   }
 }

@@ -80,8 +80,7 @@ class TomlEditor extends PageElement {
   }
 
   protected override render (): TemplateResult {
-    return html`<span class="toml-editor-label">${this.label}</span>
-      <div class="toml-editor-host"></div>`
+    return html`<div class="toml-editor-host"></div>`
   }
 }
 
