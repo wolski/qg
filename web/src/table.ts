@@ -198,7 +198,21 @@ export class GridTable extends PageElement {
     }
     if (this.appliedRows !== this.rows) {
       this.appliedRows = this.rows
-      void grid.replaceData(this.rows.map(row => ({ ...row })))
+      const focused = document.activeElement
+      const checkboxLabel = this.options.frozenRows && focused instanceof HTMLInputElement &&
+        focused.type === 'checkbox' && grid.element.contains(focused) ? focused.getAttribute('aria-label') : null
+      if (this.options.frozenRows) {
+        // Tabulator keeps frozen row references when it replaces the data.
+        for (const row of grid.getRows()) {
+          if (row.isFrozen()) row.unfreeze()
+        }
+      }
+      void grid.replaceData(this.rows.map(row => ({ ...row }))).then(() => {
+        if (checkboxLabel && document.activeElement === document.body) {
+          grid.element.querySelector<HTMLInputElement>(`input[type="checkbox"][aria-label="${CSS.escape(checkboxLabel)}"]`)
+            ?.focus({ preventScroll: true })
+        }
+      })
     }
     grid.element.setAttribute('aria-label', this.label)
   }

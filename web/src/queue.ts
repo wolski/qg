@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit'
 import type { TemplateResult } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import type { Options } from 'tabulator-tables'
 
 import { download, get, getText, message, post, upload, url } from './api.ts'
 import type {
@@ -533,22 +534,32 @@ export class QueuePage extends PageElement {
   private orderGrid (data: PortalBootstrap): TemplateResult {
     const areas = data.technology[this.selection.tech_area ?? '']?.areas ?? []
     const query = this.orderFilter.trim().toLowerCase()
-    const rows = this.orders.filter(row => (Number(row['Container ID']) === data.launch_id ||
-      !areas.length || areas.includes(display(row.Area))) &&
-      (!query || Object.values(row).some(value => display(value).toLowerCase().includes(query))))
+    const positions = new Map(this.selectedOrders.map((id, index) => [id, index]))
+    const unselectedPosition = this.selectedOrders.length
+    const rows = this.orders.filter(row => {
+      const id = Number(row['Container ID'])
+      const matchesArea = id === data.launch_id || !areas.length || areas.includes(display(row.Area))
+      return positions.has(id) || (matchesArea &&
+        (!query || Object.values(row).some(value => display(value).toLowerCase().includes(query))))
+    })
       .map(row => ({ ...row, [gridKey]: Number(row['Container ID']) }))
-    const columns = [
-      checkboxColumn('Select', row => this.selectedOrders.includes(Number(row[gridKey])),
-        row => `Select order ${row[gridKey]}`, (row, selected) => {
-          const id = Number(row[gridKey])
-          this.selectedOrders = selected
-            ? [...this.selectedOrders, id] : this.selectedOrders.filter(value => value !== id)
-          void this.loadOrderSelection()
-        }),
-      ...Object.keys(this.orders[0] ?? {}).map(gridColumn)
-    ]
-    return html`<qg-table label="Orders and projects" .rows=${rows} .columns=${columns}
-      .options=${{ maxHeight: '38vh', placeholder: 'No matching orders in the cache.' }}></qg-table>`
+      .sort((left, right) => (positions.get(left[gridKey]) ?? unselectedPosition) -
+        (positions.get(right[gridKey]) ?? unselectedPosition))
+    return html`<qg-table class="order-grid" label="Orders and projects" .rows=${rows}
+      .columns=${guard([this.orders], () => [
+        checkboxColumn('Select', row => this.selectedOrders.includes(Number(row[gridKey])),
+          row => `Select order ${row[gridKey]}`, (row, selected) => {
+            const id = Number(row[gridKey])
+            this.selectedOrders = selected
+              ? [...this.selectedOrders, id] : this.selectedOrders.filter(value => value !== id)
+            void this.loadOrderSelection()
+          }),
+        ...Object.keys(this.orders[0] ?? {}).map(gridColumn)
+      ])}
+      .options=${{
+        maxHeight: '38vh', placeholder: 'No matching orders in the cache.',
+        frozenRows: row => this.selectedOrders.includes(Number(row.getIndex()))
+      } satisfies Options}></qg-table>`
   }
 
   private orderBrowser (data: PortalBootstrap): TemplateResult {
@@ -557,7 +568,7 @@ export class QueuePage extends PageElement {
       <button @click=${() => { void this.loadOrders(true) }}>Refresh projects</button>
       ${this.selectedOrders.length ? html`<span>Selected · ${this.selectedOrders.join(', ')}</span>` : nothing}
     </div>
-    ${guard([data, this.orders, this.selection.tech_area, this.orderFilter], () => this.orderGrid(data))}`
+    ${guard([data, this.orders, this.selection.tech_area, this.orderFilter, this.selectedOrders], () => this.orderGrid(data))}`
   }
 
   private portalSource (data: PortalBootstrap): TemplateResult {

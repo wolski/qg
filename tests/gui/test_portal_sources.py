@@ -68,6 +68,40 @@ def test_employee_is_prompted_to_select_an_order(page: Page, portal_url: str):
     expect(page.get_by_role("button", name="Upload to B-Fabric")).to_have_count(0)
 
 
+def test_selected_orders_stay_at_the_top_through_sorting_and_filtering(page: Page, portal_url: str):
+    page.goto(portal_url)
+    choose(page, "Technology", "Proteomics")
+    grid = page.get_by_role("grid", name="Orders and projects")
+    checkboxes = grid.get_by_role("checkbox", name=re.compile("^Select order "))
+    first = grid.get_by_role("checkbox", name="Select order 37181", exact=True)
+    second = grid.get_by_role("checkbox", name="Select order 37180", exact=True)
+
+    first.press("Space")
+    expect(checkboxes.first).to_have_attribute("aria-label", "Select order 37181")
+    expect(first).to_be_focused()
+    search = page.get_by_label("Find an order or project", exact=True)
+    search.fill("37180")
+    expect(first).to_be_checked()
+    second.check()
+    search.clear()
+
+    grid.get_by_text("Container ID", exact=True).click()
+    expect(checkboxes.first).to_have_attribute("aria-label", "Select order 37181")
+    expect(checkboxes.nth(1)).to_have_attribute("aria-label", "Select order 37180")
+
+    column_filter = grid.get_by_label("Filter Container ID", exact=True)
+    column_filter.press_sequentially("37180")
+    expect(checkboxes).to_have_count(2)
+    first.click()
+    expect(first).to_have_count(0)
+    expect(checkboxes).to_have_count(1)
+    expect(second).to_be_checked()
+    column_filter.press("ControlOrMeta+a")
+    column_filter.press("Backspace")
+    expect(first).not_to_be_checked()
+    expect(checkboxes.first).to_have_attribute("aria-label", "Select order 37180")
+
+
 @pytest.mark.parametrize(
     "container, mode, unavailable, sampler, instrument",
     [(37180, "Plate", "Vial", "Vanquish", "ASTRAL_1"), (37182, "Vial", "Plate", "MClass", "LUMOS_2")],
