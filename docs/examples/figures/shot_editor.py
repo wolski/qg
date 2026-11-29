@@ -31,7 +31,8 @@ def main() -> None:
             page.get_by_role("button", name=label, exact=True).click()
             expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
             if label == "Queue Patterns":
-                expect(page.get_by_label("Queue patterns TOML")).to_be_visible()
+                editor = page.get_by_role("textbox", name="Queue patterns TOML")
+                expect(editor.locator(".tok-propertyName").first).to_be_visible()
             else:
                 expect(page.locator(".tabulator-row").first).to_be_visible()
             page.screenshot(path=args.output_dir / f"editor_{slug}.png", full_page=True)

@@ -17,7 +17,7 @@ h2 { font-size: 1.18rem; }
 h3 { font-size: 1rem; }
 p { margin: .65rem 0; }
 a { color: var(--accent); text-underline-offset: 2px; }
-button, .button, input, select, textarea { font: inherit; }
+button, .button, input, select { font: inherit; }
 :focus-visible { outline: 2px solid #058764; outline-offset: 3px; }
 
 .masthead {
@@ -55,7 +55,7 @@ button, .button, input, select, textarea { font: inherit; }
 .control { display: grid; gap: .28rem; min-width: 0; color: var(--muted); font-size: .83rem; font-weight: 650; }
 .control + .control { margin-top: .65rem; }
 .settings-grid .control, .filters .control { margin-top: 0; }
-input:not([type=checkbox], [type=range]), select, textarea {
+input:not([type=checkbox], [type=range]), select {
   min-width: 0;
   width: 100%;
   min-height: 36px;
@@ -148,8 +148,28 @@ button.grid-delete { min-height: 23px; min-width: 23px; padding: 0; line-height:
 .chart { overflow: auto; min-width: 0; }
 pre { background: #eff4f4; border: 1px solid var(--line); border-radius: 6px; padding: .85rem; max-width: 100%; max-height: 38rem; overflow: auto; }
 .editor-fields { border: 0; margin: 0; min-inline-size: 0; width: 100%; }
-.editor-text, .table-header { margin-top: 1rem; }
-textarea { font-family: ui-monospace, monospace; resize: vertical; }
+.table-header { margin-top: 1rem; }
+qg-toml-editor { display: block; min-width: 0; margin-top: 1rem; }
+.toml-editor-label { display: block; margin-bottom: .35rem; color: var(--muted); font-size: .83rem; font-weight: 650; }
+.toml-editor-host .cm-editor {
+  height: clamp(16rem, 52vh, 36rem);
+  border: 1px solid #c8d7db;
+  border-radius: 7px;
+  background: #fbfdfd;
+  font-size: .9rem;
+}
+.toml-editor-host .cm-editor.cm-focused { outline: 2px solid var(--accent); outline-offset: 1px; }
+.toml-editor-host .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.5; }
+.toml-editor-host .cm-content { padding: .45rem 0; }
+.toml-editor-host .cm-line { padding-inline: .65rem; }
+.toml-editor-host .cm-gutters { background: #eff5f4; color: #526572; border-color: var(--line); }
+.toml-editor-host .cm-activeLine,
+.toml-editor-host .cm-activeLineGutter { background: #e5f3ed; }
+.toml-editor-host .tok-comment { color: #506657; font-style: italic; }
+.toml-editor-host .tok-propertyName { color: #194c75; }
+.toml-editor-host .tok-atom { color: #693a83; font-weight: 650; }
+.toml-editor-host .tok-string { color: #8f410d; }
+.toml-editor-host .tok-number { color: #00665b; }
 .editor-actions { position: sticky; top: .5rem; z-index: 12; padding-block: .75rem; }
 .editor-actions p { margin-bottom: 0; }
 .editor-actions .control { margin-bottom: .75rem; }

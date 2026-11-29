@@ -6,7 +6,6 @@ import './app.css'
 import { get, message } from './api.ts'
 import type { Bootstrap } from './api.ts'
 import './queue.ts'
-import './editor.ts'
 import { alert, PageElement } from './ui.ts'
 
 class App extends PageElement {
@@ -15,7 +14,8 @@ class App extends PageElement {
   private error = ''
 
   protected override firstUpdated (): void {
-    void get<Bootstrap>('api/bootstrap').then(data => {
+    void get<Bootstrap>('api/bootstrap').then(async data => {
+      if (data.mode === 'editor') await import('./editor.ts')
       this.data = data
       document.title = data.mode === 'editor' ? 'qg · Configuration Editor' : 'qg · Queue Generator'
     }).catch(error => { this.error = message(error) })

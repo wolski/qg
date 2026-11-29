@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Replaced the local queue app, B-Fabric queue app and configuration editor with a shared Lit/Vite frontend served by FastAPI.
 - Use compact Tabulator grids for configuration editing, queue previews, sample editing, and B-Fabric order selection.
+- Use CodeMirror with TOML highlighting and line numbers in the config editor.
 
 ### Fixed
 - Browser launchers select another port when the default is occupied. Repeated editor preview launches reopen the matching server.

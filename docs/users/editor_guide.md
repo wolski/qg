@@ -43,7 +43,7 @@ Click a cell to edit it. Use column headings for sorting and the fields beneath 
 Queue patterns define the sequence of QC shots (Blanks, Standards, Pools) injected at the **start**, **middle**, and **end** of a run.
 
 1.  Navigate to the **Queue Patterns** tab in the editor.
-2.  You will see a text editor containing TOML configuration.
+2.  The editor highlights TOML syntax and shows line numbers. Use the **Validate** button to check the draft.
 3.  Add a new section for your pattern using the format `[<TechArea>.<PatternName>]`.
 
 ![Queue Patterns Tab](../examples/figures/editor_queue_patterns.png)

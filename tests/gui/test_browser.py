@@ -80,21 +80,49 @@ def test_portal_generates_uploads_and_downloads_the_golden_queue(page: Page, por
 def test_editor_preview_preserves_tab_edits_and_validates_toml(page: Page, preview_url: str):
     page.goto(preview_url)
     page.get_by_role("button", name="Queue Patterns").click()
-    field = page.get_by_label("Queue patterns TOML")
-    original = field.input_value()
+    field = page.get_by_role("textbox", name="Queue patterns TOML")
+    expect(field).to_contain_text("# Queue Patterns")
     field.fill("[invalid toml")
     page.get_by_role("button", name="Samples", exact=True).click()
     expect(page.get_by_role("button", name="Add row")).to_be_visible()
     page.get_by_role("button", name="Queue Patterns").click()
-    expect(field).to_have_value("[invalid toml")
+    expect(field).to_have_text("[invalid toml")
     page.get_by_role("button", name="Validate", exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text("Expected")
     expect(page.get_by_role("button", name="Save all")).to_have_count(0)
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Reload original").click()
-    expect(field).to_have_value(original)
+    expect(field).to_contain_text("# Queue Patterns")
     page.get_by_role("button", name="Validate", exact=True).click()
     expect(page.get_by_text("Configuration is valid.", exact=True)).to_be_visible()
+
+
+def test_toml_editors_highlight_config_and_support_undo(page: Page, preview_url: str):
+    page.goto(preview_url)
+    page.get_by_role("button", name="Queue Patterns", exact=True).click()
+    field = page.get_by_role("textbox", name="Queue patterns TOML")
+    expect(field.locator(".tok-comment").first).to_be_visible()
+    expect(field.locator(".tok-atom").first).to_be_visible()
+    expect(field.locator(".tok-propertyName").first).to_be_visible()
+    expect(field.locator(".tok-string").first).to_be_visible()
+    expect(field.locator(".tok-number").first).to_be_visible()
+
+    field.fill("# Updated draft")
+    expect(field).to_have_text("# Updated draft")
+    field.press("ControlOrMeta+z")
+    expect(field).to_contain_text("# Queue Patterns")
+
+    editors = {
+        "Tech Area Defaults": ["Technology defaults TOML"],
+        "Formatting": ["Output formats TOML"],
+        "Position": ["Samplers TOML", "Plate layouts TOML"],
+    }
+    for section, names in editors.items():
+        page.get_by_role("button", name=section, exact=True).click()
+        for name in names:
+            field = page.get_by_role("textbox", name=name)
+            expect(field.locator(".tok-propertyName").first).to_be_visible()
+    expect(page.locator(".cm-lineNumbers")).to_have_count(2)
 
 
 def test_late_generation_response_does_not_replace_the_current_draft(page: Page, local_url: str):

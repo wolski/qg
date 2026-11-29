@@ -4,6 +4,7 @@ import { keyed } from 'lit/directives/keyed.js'
 
 import { get, message, post } from './api.ts'
 import './config-table.ts'
+import './toml-editor.ts'
 import type { EditorBootstrap, Row } from './api.ts'
 import { cascade, choiceLabels, combinationKeys } from './choices.ts'
 import type { Selection } from './choices.ts'
@@ -81,12 +82,11 @@ export class ConfigEditor extends PageElement {
   }
 
   private toml (key: string, label: string): TemplateResult {
-    return html`<label class="control editor-text">${label}
-      <textarea spellcheck="false" rows="18" .value=${this.data.toml[key] ?? ''} @input=${(event: Event) => {
-        this.data.toml[key] = (event.currentTarget as HTMLTextAreaElement).value
+    return html`<qg-toml-editor .label=${label} .value=${this.data.toml[key] ?? ''} .locked=${this.saving}
+      @toml-input=${(event: CustomEvent<string>) => {
+        this.data.toml[key] = event.detail
         this.changed()
-      }}></textarea>
-    </label>`
+      }}></qg-toml-editor>`
   }
 
   private table (label: string, rows: Row[], columns: string[]): TemplateResult {
