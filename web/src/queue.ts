@@ -428,7 +428,7 @@ export class QueuePage extends PageElement {
       <h2>Reproducing a saved run</h2>
       <p>${this.replayName}</p>
       ${this.run ? html`<dl class="facts">
-        ${['tech_area', 'instrument', 'sampler', 'plate_layout', 'queue_pattern', 'qc_layout_name', 'randomization', 'seed'].map(key =>
+        ${(['tech_area', 'instrument', 'sampler', 'plate_layout', 'queue_pattern', 'qc_layout_name', 'randomization', 'seed'] as const).map(key =>
           html`<div><dt>${key.replaceAll('_', ' ')}</dt><dd>${display(this.run?.parameters[key])}</dd></div>`)}
         <div><dt>qg version</dt><dd>${this.run.qg_version}</dd></div>
       </dl>` : nothing}
@@ -640,6 +640,27 @@ export class QueuePage extends PageElement {
 
   private parameterView (run: Run): TemplateResult {
     const params = run.parameters
+    const counts = new Map<string, number>()
+    for (const row of run.raw) {
+      const category = row.slot_kind === 'user' ? 'user' : display(row.sample_type)
+      counts.set(category, (counts.get(category) ?? 0) + 1)
+    }
+    const sampleInjections = counts.get('user') ?? 0
+    // The generator emits one injection for each selected polarity per sample entry.
+    const samples = sampleInjections / Math.max(1, params.polarity.length)
+    const qc = counts.get('QC') ?? 0
+    const blanks = counts.get('Blank') ?? 0
+    const standards = counts.get('Std Bracket') ?? 0
+    const other = run.raw.length - sampleInjections - qc - blanks - standards
+    const statistics = [
+      ['Total injections', run.raw.length],
+      ['Samples', samples],
+      ...(sampleInjections === samples ? [] : [['Sample injections', sampleInjections]]),
+      ['QC injections', qc],
+      ['Blank injections', blanks],
+      ['Standard injections', standards],
+      ...(other ? [['Other injections', other]] : [])
+    ]
     const facts = [
       ['Queue name', params.queue_name],
       ['Technology', params.tech_area],
@@ -656,6 +677,9 @@ export class QueuePage extends PageElement {
       <a class="button primary" href=${url(path)}
         @click=${(event: Event) => this.download(event, path, run.params_name)}>Download Parameters JSON</a>
     </div>
+    <dl class="parameter-summary injection-summary" aria-label="Queue statistics">${statistics.map(([label, value]) =>
+      html`<div><dt>${label}</dt><dd>${value.toLocaleString()}</dd></div>`)}
+    </dl>
     <dl class="parameter-summary" aria-label="Run settings">${facts.map(([label, value]) =>
       html`<div><dt>${label}</dt><dd>${display(value)}</dd></div>`)}
     </dl>

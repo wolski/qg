@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Remove repeated tab titles and tighten spacing above config tables and TOML fields.
 - Remove repeated queue tab titles and group sample controls above the grid.
 - Show a run summary and a foldable, syntax-highlighted JSON view in the Parameters tab.
+- Show sample counts and an injection breakdown in the Parameters summary.
 - Use dropdown filters for categorical columns such as Technology and Sample type.
 
 ### Fixed

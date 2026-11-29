@@ -95,7 +95,20 @@ export interface Run {
   filename: string
   params_name: string
   qg_version: string
-  parameters: Row & { seed: number, queue_name: string, user: string }
+  parameters: {
+    tech_area: string
+    instrument: string
+    sampler: string
+    queue_type: Mode
+    plate_layout: string
+    queue_pattern: string
+    qc_layout_name: string
+    polarity: Polarity[]
+    randomization: string
+    seed: number
+    queue_name: string
+    user: string
+  }
   raw: Row[]
   formatted: Row[]
   container_ids: number[]

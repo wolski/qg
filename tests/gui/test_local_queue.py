@@ -92,6 +92,7 @@ def test_parameters_show_summary_and_fold_read_only_json(page: Page, local_url: 
     results = page.get_by_role("region", name="Queue results")
     expect(results.get_by_text("ASTRAL_1", exact=True)).to_be_visible()
     expect(results.get_by_text(queue_type, exact=True)).to_be_visible()
+    expect(results.get_by_text("Sample injections", exact=True)).to_have_count(0)
     viewer = results.get_by_role("textbox", name="Parameters JSON")
     expect(viewer).to_have_attribute("aria-readonly", "true")
     technology = viewer.locator(".tok-string").and_(viewer.get_by_text('"Proteomics"', exact=True))
@@ -107,6 +108,48 @@ def test_parameters_show_summary_and_fold_read_only_json(page: Page, local_url: 
     assert payload["parameters"]["queue_type"] == queue_type
     assert payload["parameters"]["instrument"] == "ASTRAL_1"
     assert payload["resolved_config"]
+
+
+def test_parameter_counts_include_calibration_standards(page: Page, local_url: str):
+    page.goto(local_url)
+    choose(page, "Bundled sample tables", "plate_5x5")
+    choose(page, "Technology", "Metabolomics")
+    vanquish(page, "EXPLORIS_3")
+    choose(page, "QC layout", "cal_series")
+    choose(page, "Pattern", "cal_series")
+    for level in range(1, 8):
+        page.get_by_label(f"Level {level}", exact=True).fill(str(level))
+    tab(page, "Parameters")
+
+    expect(page.locator('dl[aria-label="Queue statistics"] > div')).to_have_text(
+        [
+            "Total injections 308",
+            "Samples 25",
+            "Sample injections 50",
+            "QC injections 170",
+            "Blank injections 60",
+            "Standard injections 28",
+        ],
+        use_inner_text=True,
+    )
+
+
+def test_parameter_counts_distinguish_samples_from_dual_polarity_injections(page: Page, local_url: str):
+    page.goto(local_url)
+    choose(page, "Bundled saved runs", "lipidomics_standard")
+    tab(page, "Parameters")
+
+    expect(page.locator('dl[aria-label="Queue statistics"] > div')).to_have_text(
+        [
+            "Total injections 60",
+            "Samples 12",
+            "Sample injections 24",
+            "QC injections 24",
+            "Blank injections 12",
+            "Standard injections 0",
+        ],
+        use_inner_text=True,
+    )
 
 
 def test_uploaded_replay_uses_its_embedded_output_format(page: Page, local_url: str, tmp_path: Path):

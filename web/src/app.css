@@ -167,6 +167,8 @@ button.grid-delete { min-height: 23px; min-width: 23px; padding: 0; line-height:
 }
 .parameter-summary dt { color: var(--muted); font-size: .8rem; }
 .parameter-summary dd { margin: 0; font-size: .88rem; font-weight: 650; overflow-wrap: anywhere; }
+.injection-summary { background: #eef6f2; }
+.injection-summary dd { font-size: 1.12rem; font-variant-numeric: tabular-nums; }
 .editor-fields { border: 0; margin: 0; min-inline-size: 0; width: 100%; padding-block: .75rem; }
 .editor-subsection + .editor-subsection { margin-top: 1.25rem; }
 .editor-subsection, .editor-fields { scroll-margin-top: 8rem; }
