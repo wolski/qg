@@ -42,6 +42,29 @@ def test_local_plate_queue_shows_plate_map_and_timeline(page: Page, local_url: s
     expect_plate_and_timeline(page)
 
 
+def test_queue_tabs_go_straight_to_their_content(page: Page, local_url: str):
+    page.goto(local_url)
+    results = page.get_by_role("region", name="Queue results")
+    expect(results.get_by_text("Upload a sample table, choose an example, or open a saved run.")).to_be_visible()
+    expect(results.get_by_role("heading", name="Queue preview", exact=True)).to_have_count(0)
+
+    choose(page, "Bundled sample tables", "plate_5x5")
+    choose(page, "Technology", "Proteomics")
+    vanquish(page)
+    for title, content in [
+        ("Queue preview", results.get_by_role("grid", name="Formatted queue")),
+        ("Edit samples", results.get_by_text("25 of 25 included", exact=True)),
+        ("Visualizations", results.get_by_role("combobox", name="View", exact=True)),
+        ("Parameters", results.get_by_role("link", name="Download Parameters JSON")),
+        ("Valid combinations", results.get_by_role("grid", name="Valid combinations")),
+    ]:
+        button = results.get_by_role("navigation", name="Views").get_by_role("button", name=title, exact=True)
+        button.click()
+        expect(button).to_have_attribute("aria-current", "page")
+        expect(content).to_be_visible()
+        expect(results.get_by_role("heading", name=title, exact=True)).to_have_count(0)
+
+
 def test_bundled_replay_displays_read_only_settings_and_a_download(page: Page, local_url: str):
     page.goto(local_url)
     choose(page, "Bundled saved runs", "repro_proteomics_12")

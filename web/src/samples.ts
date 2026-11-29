@@ -4,7 +4,7 @@ import type { CellComponent, ColumnDefinition } from 'tabulator-tables'
 
 import type { Row } from './api.ts'
 import { checkboxColumn, gridColumn, gridKey } from './table.ts'
-import { display, PageElement } from './ui.ts'
+import { display, PageElement, select } from './ui.ts'
 
 export interface Sample {
   key: number
@@ -17,10 +17,12 @@ const protectedFields = new Set(['sample_id', 'container_id', 'plate_id', 'grid_
 
 export class SampleTable extends PageElement {
   static override properties = {
-    rows: {attribute: false}, suffix: {type: String}, portal: {type: Boolean}, editing: {state: true}
+    rows: {attribute: false}, suffix: {type: String}, suffixOptions: {attribute: false},
+    portal: {type: Boolean}, editing: {state: true}
   }
   rows: Sample[] = []
   suffix = 'none'
+  suffixOptions: readonly string[] = []
   portal = false
   private editing = false
   private records: Row[] = []
@@ -79,7 +81,7 @@ export class SampleTable extends PageElement {
   }
 
   protected override render (): TemplateResult {
-    return html`<div class="button-row table-header">
+    return html`<div class="button-row sample-toolbar">
       <button aria-pressed=${!this.editing} @click=${() => { this.editing = false }}>Sample selection</button>
       <button aria-pressed=${this.editing} @click=${() => { this.editing = true }}>Sample editor</button>
       ${!this.editing && this.rows.length ? html`<label class="check-row">
@@ -92,6 +94,10 @@ export class SampleTable extends PageElement {
             this.changed()
           }}>Include all samples
       </label>` : ''}
+      <span class="muted">${this.rows.filter(row => row.included).length} of ${this.rows.length} included</span>
+      ${select('Append sample name suffix', this.suffix, this.suffixOptions, value => {
+        this.dispatchEvent(new CustomEvent('sample-suffix-change', {detail: value}))
+      })}
     </div>
     <qg-table .rows=${this.records} .columns=${this.columns} label=${this.editing ? 'Editable samples' : 'Sample selection'}
       @grid-edit=${(event: CustomEvent<CellComponent>) => this.edit(event.detail)}></qg-table>

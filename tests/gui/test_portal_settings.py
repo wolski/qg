@@ -95,7 +95,8 @@ def test_too_many_plates_reports_the_generation_error(page: Page, portal_url: st
     open_portal(page, portal_url, 37200)
     vanquish(page)
     expect(page.get_by_role("alert").filter(has_text="Not enough trays (4) for 5 plates")).to_be_visible()
-    expect(page.get_by_role("heading", name="Edit samples", exact=True)).to_be_visible()
+    sample_tab = page.get_by_role("navigation", name="Views").get_by_role("button", name="Edit samples", exact=True)
+    expect(sample_tab).to_have_attribute("aria-current", "page")
     expect(page.get_by_role("button", name="Upload to B-Fabric")).to_have_count(0)
     expect(page.get_by_role("link", name="Download queue file")).to_have_count(0)
 

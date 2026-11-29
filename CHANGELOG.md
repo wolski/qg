@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Use compact Tabulator grids for configuration editing, queue previews, sample editing, and B-Fabric order selection.
 - Use CodeMirror with TOML highlighting and line numbers in the config editor.
 - Remove repeated tab titles and tighten spacing above config tables and TOML fields.
+- Remove repeated queue tab titles and group sample controls above the grid.
 - Use dropdown filters for categorical columns such as Technology and Sample type.
 
 ### Fixed

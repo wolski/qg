@@ -20,6 +20,7 @@ type SourceFile = { rows: Row[], mode: Mode, filename: string }
 type UploadReceipt = { message: string, url: string | null }
 
 const tabs = ['Queue preview', 'Edit samples', 'Visualizations', 'Parameters', 'Valid combinations']
+const defaultSuffixes = ['none']
 const polarities: Polarity[] = ['pos', 'neg']
 const units = ['pmol', 'nmol', 'umol', 'pgml', 'ngml', 'ugml']
 const dilution = [100, 50, 25, 12, 6, 3, 1]
@@ -599,7 +600,13 @@ export class QueuePage extends PageElement {
     const rows = this.formatted ? run.formatted : run.raw
     const receipt = this.uploaded[this.uploadTarget]
     return html`<div class="result-bar">
-      <div><h2>Queue preview</h2><p class="muted">${rows.length} injections · ${run.filename}</p></div>
+      <div class="button-row">
+        <p class="muted">${rows.length} injections · ${run.filename}</p>
+        <label class="check-row"><input type="checkbox" .checked=${this.formatted} @change=${(event: Event) => {
+          this.formatted = (event.currentTarget as HTMLInputElement).checked
+          this.requestUpdate()
+        }}>Formatted preview</label>
+      </div>
       <div class="button-row">
         ${this.data.mode === 'portal' ? html`
           ${select('Upload target', this.uploadTarget, run.container_ids.map(String), target => {
@@ -617,10 +624,6 @@ export class QueuePage extends PageElement {
     ${receipt ? html`<p class="notice success" role="status">${receipt.message}
       ${receipt.url ? html`<a href=${receipt.url} target="_blank" rel="noopener">Open workunit</a>` : nothing}</p>` : nothing}
     ${alert(this.uploadError)}
-    <label class="check-row"><input type="checkbox" .checked=${this.formatted} @change=${(event: Event) => {
-      this.formatted = (event.currentTarget as HTMLInputElement).checked
-      this.requestUpdate()
-    }}>Formatted preview</label>
     <qg-table .rows=${rows} label=${this.formatted ? 'Formatted queue' : 'Raw queue'}></qg-table>`
   }
 
@@ -629,39 +632,36 @@ export class QueuePage extends PageElement {
       const {default_pattern: _default, ...values} = row
       return {Match: matches(row, this.selection) ? '✓' : '', ...values}
     }).sort((left, right) => right.Match.localeCompare(left.Match))
-    return html`<h2>Valid combinations</h2>
-      <p class="muted">${rows.filter(row => row.Match).length} of ${rows.length} match the current settings.</p>
-      <qg-table .rows=${rows}></qg-table>`
+    return html`<p class="muted">${rows.filter(row => row.Match).length} of ${rows.length} match the current settings.</p>
+      <qg-table .rows=${rows} label="Valid combinations"></qg-table>`
   }
 
   private content (): TemplateResult {
     if (this.tab === 'Valid combinations') return this.combinations()
     if (this.tab === 'Edit samples' && !this.replaying) {
-      return html`<div class="result-bar"><div><h2>Edit samples</h2>
-        <p class="muted">${this.samples.filter(row => row.included).length} of ${this.samples.length} included</p></div>
-        ${select('Append sample name suffix', this.suffix, this.data.technology[this.selection.tech_area ?? '']?.suffixes ?? ['none'],
-          value => { this.suffix = value; this.schedule() })}</div>
-        <qg-sample-table .rows=${this.samples} .suffix=${this.suffix} .portal=${this.data.mode === 'portal'}
-          @samples-change=${() => this.schedule()}></qg-sample-table>
+      const suffixOptions = this.data.technology[this.selection.tech_area ?? '']?.suffixes ?? defaultSuffixes
+      return html`<qg-sample-table .rows=${this.samples} .suffix=${this.suffix} .suffixOptions=${suffixOptions}
+          .portal=${this.data.mode === 'portal'} @samples-change=${() => this.schedule()}
+          @sample-suffix-change=${(event: CustomEvent<string>) => { this.suffix = event.detail; this.schedule() }}>
+        </qg-sample-table>
         ${alert(this.runError)}`
     }
     if (this.building) return html`<p class="status" role="status">Generating the queue…</p>`
-    if (this.runError) return html`<h2>${this.tab}</h2>${alert(this.runError)}`
+    if (this.runError) return html`${alert(this.runError)}`
     if (!this.run) {
       const empty = this.data.mode === 'portal' ? 'Select an order and include at least one sample.'
         : 'Upload a sample table, choose an example, or open a saved run.'
-      return html`<div class="empty"><h2>${this.tab}</h2><p>${empty}</p></div>`
+      return html`<p class="status">${empty}</p>`
     }
     if (this.tab === 'Visualizations') {
-      return html`<h2>Visualizations</h2><qg-chart .runId=${this.run.id}></qg-chart>`
+      return html`<qg-chart .runId=${this.run.id}></qg-chart>`
     }
     if (this.tab === 'Parameters') {
       const path = `api/queue/runs/${this.run.id}/parameters`
       const name = this.run.params_name
-      return html`<div class="result-bar"><h2>Parameters</h2>
-        <a class="button primary" href=${url(path)}
+      return html`<a class="button primary" href=${url(path)}
           @click=${(event: Event) => this.download(event, path, name)}>Download Parameters JSON</a>
-      </div>${this.parameters ? html`<pre>${this.parameters}</pre>` : nothing}`
+        ${this.parameters ? html`<pre>${this.parameters}</pre>` : nothing}`
     }
     return this.preview(this.run)
   }
